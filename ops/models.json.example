@@ -1,0 +1,19 @@
+{
+  "providers": {
+    "deepseek": {
+      "baseUrl": "https://ark.cn-beijing.volces.com/api/coding/v3",
+      "api": "openai-completions",
+      "apiKey": "<YOUR_API_KEY>",
+      "models": [
+        {
+          "id": "deepseek-v4.1-flash-economy",
+          "name": "DeepSeek v4.1 Flash Economy (Ark)",
+          "compat": {
+            "supportsDeveloperRole": false,
+            "supportsReasoningEffort": false
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "name": "shannon-adapter",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Shannon 异步任务适配器：把 Shannon CLI/命令包成可轮询的任务（提交/状态/产物/取消）",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/index.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2"
+  },
+  "devDependencies": {
+    "@types/express": "^4.17.21",
+    "@types/node": "^22.7.5",
+    "tsx": "^4.19.1",
+    "typescript": "^5.5.4"
+  }
+}

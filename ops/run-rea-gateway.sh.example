@@ -1,0 +1,17 @@
+#!/bin/zsh
+# REA MCP (stdio) -> SSE gateway（:18090），由 launchd 常驻。
+set -euo pipefail
+
+NODE_BIN="${NODE_BIN:-$HOME/.nvm/versions/node/v24.22.3/bin}"
+export PATH="${NODE_BIN}:/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+export NODE_NO_WARNINGS=1
+export LANG=en_US.UTF-8
+
+exec "${NODE_BIN}/npx" -y supergateway \
+  --stdio "npx -y rea-agents@latest --mcp" \
+  --outputTransport sse \
+  --port 18090 \
+  --host 0.0.0.0 \
+  --ssePath /sse \
+  --messagePath /message \
+  --logLevel info

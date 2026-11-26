@@ -1,0 +1,50 @@
+# OS / editor
+.DS_Store
+*.swp
+.idea/
+.vscode/
+
+# 本地工具与会话数据（不属于源码）
+.qoder/
+_local/
+
+# 依赖与构建产物
+node_modules/
+**/node_modules/
+.next/
+**/.next/
+dist/
+**/dist/
+build/
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# 运行时数据（任务日志、审计、密钥库）
+sec-gateway/data/
+shannon-adapter/data/
+dify-main/docker/volumes/
+**/storage/uploads/
+**/storage/privkeys/
+**/storage/publickeys/
+
+# 密钥与本地配置（用 *.example 代替）
+dify-main/docker/.env
+.env
+.env.local
+**/.env.local
+*.pem
+*.key
+
+# 日志与临时文件
+*.log
+logs/
+tmp/
+.tmp/
+
+# 已废弃 / 本地素材，暂不入库
+ark-shim/
+vibe_images/

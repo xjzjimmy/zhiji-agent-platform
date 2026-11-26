@@ -1,0 +1,16 @@
+#!/bin/zsh
+# Shannon 异步任务适配器（:18200）。launchd: com.ingeek.shannon-adapter
+set -euo pipefail
+
+NODE_BIN="${NODE_BIN:-$HOME/.nvm/versions/node/v24.22.3/bin}"
+REPO_ROOT="${REPO_ROOT:-/path/to/智己项目交付形态}"
+
+export PATH="${NODE_BIN}:/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+export LANG=en_US.UTF-8
+export PORT=18200
+export DATA_DIR="${REPO_ROOT}/shannon-adapter/data"
+# 真实 Shannon 命令（模型配置见 ops/models.json.example）
+export SHANNON_CMD="${SHANNON_CMD:-zsh $HOME/.shannon-adapter/run-shannon-real.sh}"
+
+cd "${REPO_ROOT}/shannon-adapter"
+exec "${NODE_BIN}/node" "${REPO_ROOT}/shannon-adapter/dist/index.js"

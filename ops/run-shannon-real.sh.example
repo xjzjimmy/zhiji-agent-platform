@@ -1,0 +1,38 @@
+#!/bin/zsh
+# 真实开源 Shannon（KeygraphHQ/shannon）执行包装。
+# 由 shannon-adapter 调用；环境变量：TARGET / SOURCE_PATH / OUTPUT_DIR / TASK_ID / ROE_FILE
+# 模型密钥从 ARK_API_KEY（或 SHANNON_AI_API_KEY）注入，不要写进仓库。
+set -euo pipefail
+
+NODE_BIN="${NODE_BIN:-$HOME/.nvm/versions/node/v24.22.3/bin}"
+export PATH="${NODE_BIN}:/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+
+# 例：deepseek:deepseek-v4.1-flash-economy / qwen:Yian
+export SHANNON_AI_MODEL="${SHANNON_AI_MODEL:-deepseek:deepseek-v4.1-flash-economy}"
+export SHANNON_AI_API_KEY="${ARK_API_KEY:?missing ARK_API_KEY}"
+export SHANNON_MAX_CONCURRENCY="${SHANNON_MAX_CONCURRENCY:-2}"
+
+: "${TARGET:?missing TARGET}"
+: "${SOURCE_PATH:?missing SOURCE_PATH (Shannon OSS 需要目标源码仓库，用 -r 传入)}"
+: "${OUTPUT_DIR:?missing OUTPUT_DIR}"
+
+# roe.json 只有符合 Shannon config schema 才传给 -c；自定义 RoE 会被忽略
+CONFIG_ARGS=()
+if [ -n "${ROE_FILE:-}" ] && [ -f "${ROE_FILE}" ]; then
+  if grep -q '"rules_of_engagement"' "${ROE_FILE}" 2>/dev/null \
+     && grep -q '"agentic_sast"' "${ROE_FILE}" 2>/dev/null \
+     && grep -q '"authentication"' "${ROE_FILE}" 2>/dev/null; then
+    CONFIG_ARGS=(-c "${ROE_FILE}")
+  else
+    echo "[shannon-wrapper] roe.json is not a Shannon config schema; ignored."
+  fi
+fi
+
+exec "${NODE_BIN}/npx" -y @keygraph/shannon@latest start \
+  -u "${TARGET}" \
+  -r "${SOURCE_PATH}" \
+  --models-config "${SHANNON_MODELS_CONFIG:-$HOME/.shannon-adapter/models.json}" \
+  -w "${TASK_ID:-scan}" \
+  -o "${OUTPUT_DIR}" \
+  "${CONFIG_ARGS[@]}" \
+  --follow
