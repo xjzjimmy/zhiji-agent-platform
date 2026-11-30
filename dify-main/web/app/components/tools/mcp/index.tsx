@@ -27,6 +27,7 @@ import NewMCPCard from './create-card'
 import MCPDetailPanel from './detail/provider-detail'
 import MCPModal from './modal'
 import MCPCard from './provider-card'
+import { isShannonMCPRegistration } from './registration'
 
 type Props = Readonly<{
   providers?: Collection[]
@@ -66,23 +67,35 @@ const MCPList = ({
   const list = providers ?? fallbackMCPToolsQuery.data ?? EMPTY_MCP_TOOLS
   const isLoading = isLoadingProviders ?? fallbackMCPToolsQuery.isLoading
   const refetch = onRefresh ?? fallbackMCPToolsQuery.refetch
-  const [isTriggerAuthorize, setIsTriggerAuthorize] = useState<boolean>(false)
+  const [providerToAuthorize, setProviderToAuthorize] = useState<string>()
+  const shannonRegistration = list.find(isShannonMCPRegistration)
+  const showShannonRegistration =
+    shannonRegistration &&
+    [shannonRegistration.name, shannonRegistration.server_identifier].some((value) =>
+      value?.toLowerCase().includes(searchText.toLowerCase()),
+    )
+  const toolProviders = useMemo(
+    () => list.filter((provider) => !isShannonMCPRegistration(provider)),
+    [list],
+  )
 
   const filteredList = useMemo(() => {
-    return list.filter((collection) => {
+    return toolProviders.filter((collection) => {
       if (collection.type !== 'mcp') return false
       if (searchText) return collection.name.toLowerCase().includes(searchText.toLowerCase())
       return true
     }) as ToolWithProvider[]
-  }, [list, searchText])
+  }, [toolProviders, searchText])
 
   const [currentProviderID, setCurrentProviderID] = useState<string>()
   const [editingProviderID, setEditingProviderID] = useState<string>()
   const [deletingProviderID, setDeletingProviderID] = useState<string>()
 
   const currentProvider = list.find((provider) => provider.id === currentProviderID)
-  const editingProvider = list.find((provider) => provider.id === editingProviderID)
-  const deletingProvider = list.find((provider) => provider.id === deletingProviderID)
+  const editingProvider = toolProviders.find((provider) => provider.id === editingProviderID)
+  const deletingProvider = list.find(
+    (provider) => provider.type === 'mcp' && provider.id === deletingProviderID,
+  )
   const detailProvider = editingProvider || deletingProvider ? undefined : currentProvider
   const { mutateAsync: updateMCP } = useMutation(
     consoleQuery.workspaces.current.toolProvider.mcp.put.mutationOptions(),
@@ -95,8 +108,9 @@ const MCPList = ({
     if (!canManageMCP) return
 
     await refetch() // update list
+    if (isShannonMCPRegistration(provider)) return
     setCurrentProviderID(provider.id)
-    setIsTriggerAuthorize(true)
+    setProviderToAuthorize(provider.id)
   }
 
   useEffect(() => {
@@ -110,7 +124,7 @@ const MCPList = ({
         if (!isActive) return
 
         setCurrentProviderID(createdProviderId)
-        setIsTriggerAuthorize(true)
+        setProviderToAuthorize(createdProviderId)
       } finally {
         if (isActive) onCreatedProviderHandled?.()
       }
@@ -139,7 +153,7 @@ const MCPList = ({
 
     await refetch() // update list
     setCurrentProviderID(editingProvider.id)
-    setIsTriggerAuthorize(true)
+    setProviderToAuthorize(editingProvider.id)
     setEditingProviderID(undefined)
   }
 
@@ -172,7 +186,9 @@ const MCPList = ({
           isLoading && 'h-[calc(100vh-136px)] overflow-hidden',
         )}
       >
-        {!isLoading && canManageMCP && showCreateCard && <NewMCPCard handleCreate={handleCreate} />}
+        {!isLoading && canManageMCP && showCreateCard && (
+          <NewMCPCard handleCreate={handleCreate} nameRegistration={shannonRegistration} />
+        )}
         {isLoading ? (
           <ToolCardSkeletonGrid variant="mcp" />
         ) : (
@@ -193,6 +209,14 @@ const MCPList = ({
             </div>
           ))
         )}
+        {!isLoading && showShannonRegistration && (
+          <MCPCard
+            data={shannonRegistration}
+            currentProvider={detailProvider}
+            handleSelect={setCurrentProviderID}
+            onDelete={handleDelete}
+          />
+        )}
       </div>
       {detailProvider && (
         <MCPDetailPanel
@@ -201,8 +225,8 @@ const MCPList = ({
           onUpdate={refetch}
           onEdit={handleEdit}
           onDelete={handleDelete}
-          isTriggerAuthorize={isTriggerAuthorize}
-          onFirstCreate={() => setIsTriggerAuthorize(false)}
+          isTriggerAuthorize={providerToAuthorize === detailProvider.id}
+          onFirstCreate={() => setProviderToAuthorize(undefined)}
         />
       )}
       {editingProvider && (

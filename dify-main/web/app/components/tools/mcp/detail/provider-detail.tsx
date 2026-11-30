@@ -11,6 +11,8 @@ import {
   DrawerViewport,
 } from '@langgenius/dify-ui/drawer'
 import * as React from 'react'
+import { isShannonMCPRegistration } from '../registration'
+import { MCPRegistrationDetails } from '../registration-status'
 import MCPDetailContent from './content'
 
 type Props = Readonly<{
@@ -52,7 +54,12 @@ const MCPDetailPanel: FC<Props> = ({
             )}
           >
             <DrawerContent>
-              {detail && (
+              {isShannonMCPRegistration(detail) ? (
+                <MCPRegistrationDetails
+                  registration={detail}
+                  onDelete={() => onDelete(detail.id)}
+                />
+              ) : (
                 <MCPDetailContent
                   detail={detail}
                   onHide={onHide}

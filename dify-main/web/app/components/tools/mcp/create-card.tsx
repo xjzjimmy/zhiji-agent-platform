@@ -1,5 +1,6 @@
 'use client'
 import type { ComponentProps } from 'react'
+import type { MCPNameRegistration } from './registration'
 import type { ToolWithProvider } from '@/app/components/workflow/types'
 import { Button } from '@langgenius/dify-ui/button'
 import { useMutation } from '@tanstack/react-query'
@@ -17,6 +18,7 @@ type MCPModalConfirmPayload = Parameters<ComponentProps<typeof MCPModal>['onConf
 
 type Props = Readonly<{
   handleCreate: (provider: ToolWithProvider) => Promise<void> | void
+  nameRegistration?: MCPNameRegistration
 }>
 
 function useMCPCreateAction({ handleCreate }: Props) {
@@ -41,7 +43,7 @@ function useMCPCreateAction({ handleCreate }: Props) {
   }
 }
 
-export function NewMCPButton({ handleCreate }: Props) {
+export function NewMCPButton({ handleCreate, nameRegistration }: Props) {
   const { t } = useTranslation(['tools'])
   const addMCPServerLabel = t(($) => $['mcp.create.cardTitle'], { ns: 'tools' })
   const { canManageMCP, create, setShowModal, showModal } = useMCPCreateAction({ handleCreate })
@@ -61,13 +63,18 @@ export function NewMCPButton({ handleCreate }: Props) {
         {addMCPServerLabel}
       </Button>
       {canManageMCP && showModal && (
-        <MCPModal show={showModal} onConfirm={create} onHide={() => setShowModal(false)} />
+        <MCPModal
+          show={showModal}
+          nameRegistration={nameRegistration}
+          onConfirm={create}
+          onHide={() => setShowModal(false)}
+        />
       )}
     </>
   )
 }
 
-const NewMCPCard = ({ handleCreate }: Props) => {
+const NewMCPCard = ({ handleCreate, nameRegistration }: Props) => {
   const { t } = useTranslation(['tools'])
   const docLink = useDocLink()
   const { canManageMCP, create, setShowModal, showModal } = useMCPCreateAction({ handleCreate })
@@ -85,7 +92,12 @@ const NewMCPCard = ({ handleCreate }: Props) => {
         />
       )}
       {canManageMCP && showModal && (
-        <MCPModal show={showModal} onConfirm={create} onHide={() => setShowModal(false)} />
+        <MCPModal
+          show={showModal}
+          nameRegistration={nameRegistration}
+          onConfirm={create}
+          onHide={() => setShowModal(false)}
+        />
       )}
     </>
   )

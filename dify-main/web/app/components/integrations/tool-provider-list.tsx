@@ -23,6 +23,7 @@ import {
 } from '@/app/components/tools/hooks/use-tool-permissions'
 import { BuiltinMarketplacePanel } from '@/app/components/tools/marketplace/builtin-marketplace-panel'
 import MCPList from '@/app/components/tools/mcp'
+import { isShannonMCPRegistration } from '@/app/components/tools/mcp/registration'
 import ProviderDetail from '@/app/components/tools/provider/detail'
 import { ToolProviderGrid } from '@/app/components/tools/tool-provider-grid'
 import {
@@ -112,13 +113,9 @@ const ProviderList = ({ category, contentInset = 'default', layout }: ProviderLi
     await refetchMcpTools()
   }, [refetchMcpTools])
   const activeTabCollectionList = useMemo(() => {
-    return collectionList.filter(
-      (collection) =>
-        collection.type === activeTab &&
-        // Shannon 是智能体资产，不在「工具集 > MCP」中展示；在 AGENT工作室 › Shannon 智能体 管理
-        !(activeTab === 'mcp' && collection.server_identifier === 'shannon'),
-    )
+    return collectionList.filter((collection) => collection.type === activeTab)
   }, [activeTab, collectionList])
+  const shannonRegistration = activeTabCollectionList.find(isShannonMCPRegistration)
   const hasCategoryCollections = activeTabCollectionList.length > 0
   const shouldShowCustomToolCreateCard =
     canManageTools && !(activeTab === 'api' && !isCollectionListLoading && hasCategoryCollections)
@@ -180,6 +177,7 @@ const ProviderList = ({ category, contentInset = 'default', layout }: ProviderLi
             activeTab={activeTab}
             hasCategoryCollections={hasCategoryCollections}
             isCollectionListLoading={isCollectionListLoading}
+            nameRegistration={shannonRegistration}
             onCustomToolCreated={refetch}
             onMCPProviderCreated={handleMCPProviderCreated}
           />
