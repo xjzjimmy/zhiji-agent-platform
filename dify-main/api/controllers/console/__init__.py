@@ -131,6 +131,7 @@ RESOURCE_MODULES = (
     "controllers.console.files",
     "controllers.console.remote_files",
     "controllers.console.platform.gateway",
+    "controllers.console.platform.url_import_allowlist",
 )
 
 for module_name in RESOURCE_MODULES:

@@ -1,0 +1,14 @@
+# Opt in by merging this file after the deployment's existing Compose files.
+services:
+  agent_backend:
+    environment:
+      DIFY_AGENT_API_TOKEN: ${DIFY_AGENT_API_TOKEN:?Set a deployment-specific Agent API token}
+      DIFY_AGENT_WORKSPACE_APPROVAL_DIRECTORY: /workspace-approvals
+      DIFY_AGENT_WORKSPACE_APPROVAL_TENANT_ID: ${DIFY_AGENT_WORKSPACE_APPROVAL_TENANT_ID:?Set the permitted workspace ID}
+      DIFY_AGENT_WORKSPACE_APPROVAL_USER_ID: ${DIFY_AGENT_WORKSPACE_APPROVAL_USER_ID:?Set the permitted account ID}
+    volumes:
+      - type: bind
+        source: ${DIFY_AGENT_WORKSPACE_APPROVAL_HOST_DIRECTORY:?Set a private host queue directory}
+        target: /workspace-approvals
+        bind:
+          create_host_path: false

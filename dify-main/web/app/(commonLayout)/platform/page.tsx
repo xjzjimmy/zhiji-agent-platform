@@ -8,6 +8,7 @@ import Cookies from 'js-cookie'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { API_PREFIX, CSRF_COOKIE_NAME, CSRF_HEADER_NAME } from '@/config'
+import UrlImportAllowlist from './url-import-allowlist'
 
 type AssetEndpoints = {
   mcp: string
@@ -382,6 +383,8 @@ export default function PlatformGatewayPage() {
             </div>
           )}
         </section>
+
+        <UrlImportAllowlist />
 
         <section
           className="rounded-2xl border border-divider-subtle bg-components-panel-bg p-5 shadow-[0_8px_28px_rgba(23,28,24,0.035)] sm:p-6"

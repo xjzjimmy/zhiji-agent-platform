@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Awaitable, Callable, Sequence
 import json
 import logging
@@ -15,6 +16,7 @@ from pydantic_ai.capabilities import AbstractCapability, CapabilityOrdering
 from pydantic_ai.capabilities.abstract import WrapRunHandler
 from pydantic_ai.messages import ToolReturn
 from pydantic_ai.run import AgentRunResult
+from pydantic_ai.tools import ToolDefinition
 from pydantic_ai.toolsets import FunctionToolset
 from typing_extensions import Self
 
@@ -32,6 +34,7 @@ from dify_agent.runtime.context import Deps
 from dify_agent.layers.shell.configs import DifyShellLayerConfig
 from dify_agent.layers.shell.output_text import normalized_output_text, utf8_prefix, utf8_suffix
 from dify_agent.runtime.command_runner import execute_complete_with_commands
+from dify_agent.runtime.workspace_access import WorkspaceApprovals, WorkspaceOperation
 from dify_agent.runtime_backend import BindingLostError, RuntimeLease
 
 
@@ -251,7 +254,71 @@ class Capability(AbstractCapability[Deps]):
             """Interrupt a running shell job and return its final status."""
             return await ctx.deps.resources.shells[self.name]._tool_interrupt(job_id, grace_seconds)
 
+        async def prepare_workspace_access(ctx: RunContext[Deps], tool_def: ToolDefinition) -> ToolDefinition | None:
+            return tool_def if self._workspace_approval_scope(ctx.deps) is not None else None
+
+        @toolset.tool(name="workspace_access_request", prepare=prepare_workspace_access)
+        async def workspace_access_request(
+            ctx: RunContext[Deps],
+            operation: WorkspaceOperation,
+            path: str,
+            reason: str,
+            content: str | None = None,
+        ) -> dict[str, object] | ShellToolErrorObservation:
+            """Request one host workspace file operation for the local operator's explicit approval.
+
+            Use only when the user asks to work in a host workspace. Use a path relative to
+            the operator's workspace, or "." to list its root. Only write takes UTF-8 content.
+            Tell the user the request ID and that it needs approval in the host terminal.
+            The request itself does not touch the host workspace.
+            """
+            scope = self._workspace_approval_scope(ctx.deps)
+            if scope is None:
+                return {"error": "Host workspace approval is unavailable in this conversation."}
+            approvals, conversation_id = scope
+            try:
+                return await asyncio.to_thread(approvals.request, conversation_id, operation, path, reason, content)
+            except ValueError as exc:
+                return {"error": str(exc)}
+            except OSError:
+                return _tool_unexpected_error("workspace_access_request", OSError("Approval queue unavailable."))
+
+        @toolset.tool(name="workspace_access_status", prepare=prepare_workspace_access)
+        async def workspace_access_status(
+            ctx: RunContext[Deps], request_id: str
+        ) -> dict[str, object] | ShellToolErrorObservation:
+            """Retrieve the host operator's decision and result for a request in this conversation."""
+            scope = self._workspace_approval_scope(ctx.deps)
+            if scope is None:
+                return {"error": "Host workspace approval is unavailable in this conversation."}
+            approvals, conversation_id = scope
+            try:
+                return await asyncio.to_thread(approvals.status, conversation_id, request_id)
+            except ValueError as exc:
+                return {"error": str(exc)}
+            except OSError:
+                return _tool_unexpected_error("workspace_access_status", OSError("Approval queue unavailable."))
+
         return toolset
+
+    def _workspace_approval_scope(self, deps: Deps) -> tuple[WorkspaceApprovals, str] | None:
+        approvals = deps.services.workspace_approvals
+        if approvals is None:
+            return None
+        context_name = Config.model_validate(deps.layers[self.name]["config"]).execution_context
+        if context_name is None:
+            return None
+        context = DifyExecutionContextLayerConfig.model_validate(deps.layers[context_name]["config"])
+        if (
+            context.agent_mode == "agent_app"
+            and context.invoke_from in {"debugger", "explore"}
+            and context.user_from == "account"
+            and context.tenant_id == approvals.tenant_id
+            and context.user_id == approvals.user_id
+            and context.conversation_id
+        ):
+            return approvals, context.conversation_id
+        return None
 
     @override
     async def wrap_run(self, ctx: RunContext[Deps], *, handler: WrapRunHandler) -> AgentRunResult:

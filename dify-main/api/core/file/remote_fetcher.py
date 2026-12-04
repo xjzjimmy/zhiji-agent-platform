@@ -29,7 +29,7 @@ import httpx
 from configs import dify_config
 from core.app.file_access import DatabaseFileAccessController
 from core.db.session_factory import session_factory
-from core.helper import ssrf_proxy
+from core.helper import approved_url_import, ssrf_proxy
 from core.helper.ssrf_proxy import (
     SSRF_DEFAULT_MAX_RETRIES,
     _to_graphon_http_response,
@@ -55,11 +55,19 @@ class _SignedFileUrl:
     record_kind: Literal["upload", "tool", "datasource"]
 
 
-def make_request(method: str, url: str, max_retries: int = SSRF_DEFAULT_MAX_RETRIES, **kwargs: Any) -> httpx.Response:
+def make_request(
+    method: str,
+    url: str,
+    max_retries: int = SSRF_DEFAULT_MAX_RETRIES,
+    *,
+    approved_origins: frozenset[str] = frozenset(),
+    **kwargs: Any,
+) -> httpx.Response:
     """Fetch remote file content or metadata.
 
     GET and HEAD requests for Dify-owned signed file URLs are served from local
-    storage. Every other request is delegated unchanged to the SSRF proxy.
+    storage. Network requests use the SSRF proxy. When configured, the Console's
+    approved origins restrict remote GET and HEAD requests and their redirects.
     """
 
     normalized_method = method.upper()
@@ -71,6 +79,21 @@ def make_request(method: str, url: str, max_retries: int = SSRF_DEFAULT_MAX_RETR
         response = _resolve_dify_signed_file_url("HEAD", url)
         if response is not None:
             return response
+    if normalized_method in {"HEAD", "GET"} and approved_origins:
+        max_size_mb = max(
+            1,
+            dify_config.UPLOAD_FILE_SIZE_LIMIT,
+            dify_config.UPLOAD_IMAGE_FILE_SIZE_LIMIT,
+            dify_config.UPLOAD_AUDIO_FILE_SIZE_LIMIT,
+            dify_config.UPLOAD_VIDEO_FILE_SIZE_LIMIT,
+        )
+        return approved_url_import.fetch(
+            normalized_method,
+            url,
+            origins=approved_origins,
+            max_response_bytes=max_size_mb * 1024 * 1024,
+            timeout=kwargs.get("timeout", 5.0),
+        )
     return ssrf_proxy.make_request(method=method, url=url, max_retries=max_retries, **kwargs)
 
 

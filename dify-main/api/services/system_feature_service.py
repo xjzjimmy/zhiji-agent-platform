@@ -23,6 +23,11 @@ class _EnterprisePluginInstallationPermission(BaseModel):
 class SystemFeatureService:
     """Resolve deployment-wide policies without exposing the public response DTO internally."""
 
+    @staticmethod
+    def is_url_import_allowlist_allowed() -> bool:
+        """Only a self-hosted deployment can restrict file import origins."""
+        return dify_config.DEPLOYMENT_EDITION in {DeploymentEdition.COMMUNITY, DeploymentEdition.ENTERPRISE}
+
     @classmethod
     def get_public_system_features(cls) -> feature_entities.SystemFeatureModel:
         """Build the shared public snapshot, including the Agent tracing deployment gate."""

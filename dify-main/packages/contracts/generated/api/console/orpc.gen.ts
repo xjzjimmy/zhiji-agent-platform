@@ -57,6 +57,7 @@ export const contractLoaders = {
   oauth: () => import('./oauth/orpc.gen.ts').then(({ oauth }) => ({ oauth })),
   onboarding: () => import('./onboarding/orpc.gen.ts').then(({ onboarding }) => ({ onboarding })),
   ping: () => import('./ping/orpc.gen.ts').then(({ ping }) => ({ ping })),
+  platform: () => import('./platform/orpc.gen.ts').then(({ platform }) => ({ platform })),
   rag: () => import('./rag/orpc.gen.ts').then(({ rag }) => ({ rag })),
   refreshToken: () =>
     import('./refresh-token/orpc.gen.ts').then(({ refreshToken }) => ({ refreshToken })),
