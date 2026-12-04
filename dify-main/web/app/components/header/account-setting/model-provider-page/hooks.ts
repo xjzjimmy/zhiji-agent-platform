@@ -5,13 +5,8 @@ import type {
   ModelProvider,
 } from './declarations'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { useLocale } from '#i18n'
-import {
-  useMarketplacePlugins,
-  useMarketplacePluginsByCollectionId,
-} from '@/app/components/plugins/marketplace/hooks'
-import { PluginCategoryEnum } from '@/app/components/plugins/types'
 import { getModelLanguage } from '@/i18n/metadata'
 import { consoleQuery } from '@/service/console'
 import { useExpandModelProviderList } from './atoms'
@@ -194,90 +189,6 @@ export const useLazyModelProviderDetail = (providerName: string) => {
     loadProviderDetail,
     isProviderDetailEnabled: enabled,
     isLoadingProviderDetail: enabled && isFetching,
-  }
-}
-
-export const useMarketplaceAllPlugins = (
-  searchText: string,
-  installedPluginIds: string[],
-  enabled = true,
-) => {
-  const exclude = installedPluginIds
-  const { plugins: collectionPlugins = [], isLoading: isCollectionLoading } =
-    useMarketplacePluginsByCollectionId(enabled ? '__model-settings-pinned-models' : undefined)
-  const {
-    plugins,
-    queryPlugins,
-    queryPluginsWithDebounced,
-    cancelQueryPluginsWithDebounced = () => {},
-    resetQueryParams = () => {},
-    isLoading: isPluginsLoading,
-  } = useMarketplacePlugins(enabled)
-
-  useEffect(() => {
-    if (!enabled) {
-      cancelQueryPluginsWithDebounced()
-      resetQueryParams()
-      return
-    }
-
-    if (searchText) {
-      queryPluginsWithDebounced({
-        query: searchText,
-        category: PluginCategoryEnum.model,
-        exclude,
-        type: 'plugin',
-        sort_by: 'install_count',
-        sort_order: 'DESC',
-      })
-    } else {
-      queryPlugins({
-        query: '',
-        category: PluginCategoryEnum.model,
-        type: 'plugin',
-        page_size: 1000,
-        exclude,
-        sort_by: 'install_count',
-        sort_order: 'DESC',
-      })
-    }
-  }, [
-    cancelQueryPluginsWithDebounced,
-    enabled,
-    queryPlugins,
-    queryPluginsWithDebounced,
-    resetQueryParams,
-    searchText,
-    exclude,
-  ])
-
-  const allPlugins = useMemo(() => {
-    if (!enabled) return []
-
-    const allPlugins = collectionPlugins.filter((plugin) => !exclude.includes(plugin.plugin_id))
-
-    if (plugins?.length) {
-      for (let i = 0; i < plugins.length; i++) {
-        const plugin = plugins[i]
-
-        if (
-          !exclude.includes(plugin!.plugin_id) &&
-          plugin!.type !== 'bundle' &&
-          !allPlugins.find((p) => p.plugin_id === plugin!.plugin_id)
-        )
-          allPlugins.push(plugin!)
-      }
-    }
-
-    return allPlugins
-  }, [enabled, plugins, collectionPlugins, exclude])
-
-  return {
-    plugins:
-      enabled && searchText
-        ? plugins?.filter((plugin) => !exclude.includes(plugin.plugin_id))
-        : allPlugins,
-    isLoading: enabled && (isCollectionLoading || isPluginsLoading),
   }
 }
 

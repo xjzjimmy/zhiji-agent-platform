@@ -146,7 +146,7 @@
   "detailPanel.toolSelector.unsupportedContent2": "Sürümü değiştirmek için tıklayın.",
   "detailPanel.toolSelector.unsupportedMCPTool": "Şu anda seçili olan ajan stratejisi eklenti sürümü MCP araçlarını desteklemiyor.",
   "detailPanel.toolSelector.unsupportedTitle": "Desteklenmeyen Eylem",
-  "difyVersionNotCompatible": "Mevcut Dify sürümü bu eklentiyle uyumlu değil, lütfen gerekli minimum sürüme güncelleyin: {{minimalDifyVersion}}",
+  "difyVersionNotCompatible": "Mevcut Zhiji sürümü bu eklentiyle uyumlu değil, lütfen gerekli minimum sürüme güncelleyin: {{minimalDifyVersion}}",
   "endpointsEnabled": "{{num}} uç nokta kümesi etkinleştirildi",
   "error.fetchReleasesError": "Sürümler alınamıyor. Lütfen daha sonra tekrar deneyin.",
   "error.inValidGitHubUrl": "Geçersiz GitHub URL'si. Lütfen şu biçimde geçerli bir URL girin: https://github.com/owner/repo",

@@ -7,7 +7,7 @@
   "dialog.endpoint": "Endpunkt (optional)",
   "dialog.endpointDescription": "Nur für eine private Cloudmersive-Instanz. Muss eine HTTPS-URL sein.",
   "dialog.endpointUrl": "Endpunkt-URL",
-  "dialog.endpointUrlDescription": "Dify sendet jede Datei an diese Adresse und erwartet ein Prüfergebnis. Das Anfrageformat finden Sie in der Hilfedokumentation.",
+  "dialog.endpointUrlDescription": "Zhiji sendet jede Datei an diese Adresse und erwartet ein Prüfergebnis. Das Anfrageformat finden Sie in der Hilfedokumentation.",
   "dialog.endpointUrlInvalid": "Geben Sie eine gültige Adresse ein, die mit http:// oder https:// beginnt.",
   "dialog.getApiKey": "API-Schlüssel von {{vendor}} abrufen",
   "dialog.name": "Name",

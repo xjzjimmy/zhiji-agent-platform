@@ -43,7 +43,7 @@ export default function AccountAboutDialog({
           <DialogHeaderCloseButton aria-label={t(($) => $['operation.close'], { ns: 'common' })} />
         </DialogHeader>
         <DialogBody className="flex flex-col items-center gap-4">
-          <DifyLogo alt="Dify" size="large" className="mx-auto" />
+          <DifyLogo size="large" className="mx-auto" />
 
           <div className="text-center system-xs-regular text-text-tertiary">
             Version {langGeniusVersionInfo.current_version}

@@ -848,6 +848,18 @@ export const zAgentConfigSnapshotRestoreResponse = z.object({
 })
 
 /**
+ * ChatMessageExplorePayload
+ */
+export const zChatMessageExplorePayload = z.object({
+  conversation_id: z.string().nullish(),
+  files: z.array(z.record(z.string(), z.unknown())).nullish(),
+  inputs: z.record(z.string(), z.unknown()),
+  parent_message_id: z.string().nullish(),
+  query: z.string(),
+  retriever_from: z.string().optional().default('explore_app'),
+})
+
+/**
  * AgentPublicationCountsResponse
  */
 export const zAgentPublicationCountsResponse = z.object({
@@ -1435,6 +1447,364 @@ export const zTraceRunStatusResponse = z.object({
 })
 
 /**
+ * SystemParameters
+ */
+export const zSystemParameters = z.object({
+  audio_file_size_limit: z.int(),
+  file_size_limit: z.int(),
+  image_file_size_limit: z.int(),
+  video_file_size_limit: z.int(),
+  workflow_file_upload_limit: z.int(),
+})
+
+/**
+ * Parameters
+ */
+export const zParameters = z.object({
+  annotation_reply: z.object({
+    enabled: z.boolean().optional(),
+  }),
+  file_upload: z.object({
+    allowed_file_extensions: z.array(z.string()).optional(),
+    allowed_file_types: z
+      .array(z.enum(['audio', 'custom', 'document', 'image', 'video']))
+      .optional(),
+    allowed_file_upload_methods: z.array(z.enum(['local_file', 'remote_url'])).optional(),
+    enabled: z.boolean().optional(),
+    image: z
+      .object({
+        detail: z.string().optional(),
+        enabled: z.boolean().optional(),
+        number_limits: z.int().optional(),
+        transfer_methods: z.array(z.string()).optional(),
+      })
+      .optional(),
+    number_limits: z.int().optional(),
+  }),
+  more_like_this: z.object({
+    enabled: z.boolean().optional(),
+  }),
+  opening_statement: z.string().nullish(),
+  retriever_resource: z.object({
+    enabled: z.boolean().optional(),
+  }),
+  sensitive_word_avoidance: z.object({
+    enabled: z.boolean().optional(),
+  }),
+  show_thoughts: z
+    .object({
+      enabled: z.boolean().optional(),
+    })
+    .optional(),
+  speech_to_text: z.object({
+    enabled: z.boolean().optional(),
+  }),
+  suggested_questions: z.array(z.string()),
+  suggested_questions_after_answer: z.object({
+    enabled: z.boolean().optional(),
+  }),
+  system_parameters: zSystemParameters,
+  text_to_speech: z.object({
+    autoPlay: z.string().optional(),
+    enabled: z.boolean().optional(),
+    language: z.string().optional(),
+    voice: z.string().optional(),
+  }),
+  user_input_form: z.array(
+    z.union([
+      z
+        .object({
+          'text-input': z.object({
+            allowed_file_extensions: z.array(z.string()).nullish(),
+            allowed_file_types: z.array(z.string()).nullish(),
+            allowed_file_upload_methods: z.array(z.string()).nullish(),
+            config: z.record(z.string(), z.unknown()).optional(),
+            default: z.unknown().optional(),
+            description: z.string().optional(),
+            hide: z.boolean().optional(),
+            json_schema: z.record(z.string(), z.unknown()).nullish(),
+            label: z.string(),
+            max_length: z.int().nullish(),
+            options: z.array(z.string()).optional(),
+            required: z.boolean().optional(),
+            type: z
+              .enum([
+                'checkbox',
+                'external_data_tool',
+                'file',
+                'file-list',
+                'json_object',
+                'number',
+                'paragraph',
+                'select',
+                'text-input',
+              ])
+              .optional(),
+            variable: z.string(),
+          }),
+        })
+        .strict(),
+      z
+        .object({
+          select: z.object({
+            allowed_file_extensions: z.array(z.string()).nullish(),
+            allowed_file_types: z.array(z.string()).nullish(),
+            allowed_file_upload_methods: z.array(z.string()).nullish(),
+            config: z.record(z.string(), z.unknown()).optional(),
+            default: z.unknown().optional(),
+            description: z.string().optional(),
+            hide: z.boolean().optional(),
+            json_schema: z.record(z.string(), z.unknown()).nullish(),
+            label: z.string(),
+            max_length: z.int().nullish(),
+            options: z.array(z.string()).optional(),
+            required: z.boolean().optional(),
+            type: z
+              .enum([
+                'checkbox',
+                'external_data_tool',
+                'file',
+                'file-list',
+                'json_object',
+                'number',
+                'paragraph',
+                'select',
+                'text-input',
+              ])
+              .optional(),
+            variable: z.string(),
+          }),
+        })
+        .strict(),
+      z
+        .object({
+          paragraph: z.object({
+            allowed_file_extensions: z.array(z.string()).nullish(),
+            allowed_file_types: z.array(z.string()).nullish(),
+            allowed_file_upload_methods: z.array(z.string()).nullish(),
+            config: z.record(z.string(), z.unknown()).optional(),
+            default: z.unknown().optional(),
+            description: z.string().optional(),
+            hide: z.boolean().optional(),
+            json_schema: z.record(z.string(), z.unknown()).nullish(),
+            label: z.string(),
+            max_length: z.int().nullish(),
+            options: z.array(z.string()).optional(),
+            required: z.boolean().optional(),
+            type: z
+              .enum([
+                'checkbox',
+                'external_data_tool',
+                'file',
+                'file-list',
+                'json_object',
+                'number',
+                'paragraph',
+                'select',
+                'text-input',
+              ])
+              .optional(),
+            variable: z.string(),
+          }),
+        })
+        .strict(),
+      z
+        .object({
+          number: z.object({
+            allowed_file_extensions: z.array(z.string()).nullish(),
+            allowed_file_types: z.array(z.string()).nullish(),
+            allowed_file_upload_methods: z.array(z.string()).nullish(),
+            config: z.record(z.string(), z.unknown()).optional(),
+            default: z.unknown().optional(),
+            description: z.string().optional(),
+            hide: z.boolean().optional(),
+            json_schema: z.record(z.string(), z.unknown()).nullish(),
+            label: z.string(),
+            max_length: z.int().nullish(),
+            options: z.array(z.string()).optional(),
+            required: z.boolean().optional(),
+            type: z
+              .enum([
+                'checkbox',
+                'external_data_tool',
+                'file',
+                'file-list',
+                'json_object',
+                'number',
+                'paragraph',
+                'select',
+                'text-input',
+              ])
+              .optional(),
+            variable: z.string(),
+          }),
+        })
+        .strict(),
+      z
+        .object({
+          external_data_tool: z.object({
+            allowed_file_extensions: z.array(z.string()).nullish(),
+            allowed_file_types: z.array(z.string()).nullish(),
+            allowed_file_upload_methods: z.array(z.string()).nullish(),
+            config: z.record(z.string(), z.unknown()).optional(),
+            default: z.unknown().optional(),
+            description: z.string().optional(),
+            hide: z.boolean().optional(),
+            json_schema: z.record(z.string(), z.unknown()).nullish(),
+            label: z.string(),
+            max_length: z.int().nullish(),
+            options: z.array(z.string()).optional(),
+            required: z.boolean().optional(),
+            type: z
+              .enum([
+                'checkbox',
+                'external_data_tool',
+                'file',
+                'file-list',
+                'json_object',
+                'number',
+                'paragraph',
+                'select',
+                'text-input',
+              ])
+              .optional(),
+            variable: z.string(),
+          }),
+        })
+        .strict(),
+      z
+        .object({
+          file: z.object({
+            allowed_file_extensions: z.array(z.string()).nullish(),
+            allowed_file_types: z.array(z.string()).nullish(),
+            allowed_file_upload_methods: z.array(z.string()).nullish(),
+            config: z.record(z.string(), z.unknown()).optional(),
+            default: z.unknown().optional(),
+            description: z.string().optional(),
+            hide: z.boolean().optional(),
+            json_schema: z.record(z.string(), z.unknown()).nullish(),
+            label: z.string(),
+            max_length: z.int().nullish(),
+            options: z.array(z.string()).optional(),
+            required: z.boolean().optional(),
+            type: z
+              .enum([
+                'checkbox',
+                'external_data_tool',
+                'file',
+                'file-list',
+                'json_object',
+                'number',
+                'paragraph',
+                'select',
+                'text-input',
+              ])
+              .optional(),
+            variable: z.string(),
+          }),
+        })
+        .strict(),
+      z
+        .object({
+          'file-list': z.object({
+            allowed_file_extensions: z.array(z.string()).nullish(),
+            allowed_file_types: z.array(z.string()).nullish(),
+            allowed_file_upload_methods: z.array(z.string()).nullish(),
+            config: z.record(z.string(), z.unknown()).optional(),
+            default: z.unknown().optional(),
+            description: z.string().optional(),
+            hide: z.boolean().optional(),
+            json_schema: z.record(z.string(), z.unknown()).nullish(),
+            label: z.string(),
+            max_length: z.int().nullish(),
+            options: z.array(z.string()).optional(),
+            required: z.boolean().optional(),
+            type: z
+              .enum([
+                'checkbox',
+                'external_data_tool',
+                'file',
+                'file-list',
+                'json_object',
+                'number',
+                'paragraph',
+                'select',
+                'text-input',
+              ])
+              .optional(),
+            variable: z.string(),
+          }),
+        })
+        .strict(),
+      z
+        .object({
+          checkbox: z.object({
+            allowed_file_extensions: z.array(z.string()).nullish(),
+            allowed_file_types: z.array(z.string()).nullish(),
+            allowed_file_upload_methods: z.array(z.string()).nullish(),
+            config: z.record(z.string(), z.unknown()).optional(),
+            default: z.unknown().optional(),
+            description: z.string().optional(),
+            hide: z.boolean().optional(),
+            json_schema: z.record(z.string(), z.unknown()).nullish(),
+            label: z.string(),
+            max_length: z.int().nullish(),
+            options: z.array(z.string()).optional(),
+            required: z.boolean().optional(),
+            type: z
+              .enum([
+                'checkbox',
+                'external_data_tool',
+                'file',
+                'file-list',
+                'json_object',
+                'number',
+                'paragraph',
+                'select',
+                'text-input',
+              ])
+              .optional(),
+            variable: z.string(),
+          }),
+        })
+        .strict(),
+      z
+        .object({
+          json_object: z.object({
+            allowed_file_extensions: z.array(z.string()).nullish(),
+            allowed_file_types: z.array(z.string()).nullish(),
+            allowed_file_upload_methods: z.array(z.string()).nullish(),
+            config: z.record(z.string(), z.unknown()).optional(),
+            default: z.unknown().optional(),
+            description: z.string().optional(),
+            hide: z.boolean().optional(),
+            json_schema: z.record(z.string(), z.unknown()).nullish(),
+            label: z.string(),
+            max_length: z.int().nullish(),
+            options: z.array(z.string()).optional(),
+            required: z.boolean().optional(),
+            type: z
+              .enum([
+                'checkbox',
+                'external_data_tool',
+                'file',
+                'file-list',
+                'json_object',
+                'number',
+                'paragraph',
+                'select',
+                'text-input',
+              ])
+              .optional(),
+            variable: z.string(),
+          }),
+        })
+        .strict(),
+    ]),
+  ),
+})
+
+/**
  * AgentAppPublishedReferenceResponse
  */
 export const zAgentAppPublishedReferenceResponse = z.object({
@@ -1943,6 +2313,41 @@ export const zRetrievalSourceMetadata = z.object({
   summary: z.string().nullish(),
   title: z.string().nullish(),
   word_count: z.int().nullish(),
+})
+
+/**
+ * AgentSessionIdentity
+ */
+export const zAgentSessionIdentity = z.enum(['authenticated', 'guest', 'self', 'unknown'])
+
+/**
+ * AgentSessionSource
+ */
+export const zAgentSessionSource = z.enum(['webapp', 'workbench'])
+
+/**
+ * AgentSessionItemResponse
+ */
+export const zAgentSessionItemResponse = z.object({
+  can_resume: z.boolean(),
+  conversation_id: z.string(),
+  created_at: z.int(),
+  identity: zAgentSessionIdentity,
+  source: zAgentSessionSource,
+  title: z.string(),
+  updated_at: z.int(),
+})
+
+/**
+ * AgentSessionListResponse
+ */
+export const zAgentSessionListResponse = z.object({
+  can_start: z.boolean(),
+  data: z.array(zAgentSessionItemResponse),
+  has_more: z.boolean(),
+  limit: z.int(),
+  page: z.int(),
+  total: z.int(),
 })
 
 /**
@@ -4601,6 +5006,39 @@ export const zGetAgentByAgentIdSandboxFilesReadQuery = z.object({
  */
 export const zGetAgentByAgentIdSandboxFilesReadResponse = zSandboxReadResponse
 
+export const zGetAgentByAgentIdSessionsPath = z.object({
+  agent_id: z.uuid(),
+})
+
+export const zGetAgentByAgentIdSessionsQuery = z.object({
+  identity: z.enum(['authenticated', 'guest', 'self', 'unknown']).optional(),
+  keyword: z.string().max(255).optional(),
+  limit: z.int().gte(1).lte(100).optional().default(25),
+  page: z.int().gte(1).optional().default(1),
+  source: z.enum(['webapp', 'workbench']).optional(),
+})
+
+/**
+ * Agent sessions
+ */
+export const zGetAgentByAgentIdSessionsResponse = zAgentSessionListResponse
+
+export const zGetAgentByAgentIdSessionsByConversationIdMessagesPath = z.object({
+  agent_id: z.uuid(),
+  conversation_id: z.uuid(),
+})
+
+export const zGetAgentByAgentIdSessionsByConversationIdMessagesQuery = z.object({
+  limit: z.int().gte(1).lte(100).optional().default(25),
+  page: z.int().gte(1).optional().default(1),
+})
+
+/**
+ * Session history
+ */
+export const zGetAgentByAgentIdSessionsByConversationIdMessagesResponse =
+  zAgentLogMessageListResponse
+
 export const zGetAgentByAgentIdStatisticsSummaryPath = z.object({
   agent_id: z.uuid(),
 })
@@ -4782,3 +5220,48 @@ export const zPostAgentByAgentIdVersionsByVersionIdRestorePath = z.object({
  */
 export const zPostAgentByAgentIdVersionsByVersionIdRestoreResponse =
   zAgentConfigSnapshotRestoreResponse
+
+export const zPostAgentByAgentIdWorkbenchChatMessagesBody = zChatMessageExplorePayload
+
+export const zPostAgentByAgentIdWorkbenchChatMessagesPath = z.object({
+  agent_id: z.uuid(),
+})
+
+/**
+ * Published Agent message stream
+ */
+export const zPostAgentByAgentIdWorkbenchChatMessagesResponse = z.record(z.string(), z.unknown())
+
+export const zPostAgentByAgentIdWorkbenchChatMessagesByTaskIdStopPath = z.object({
+  agent_id: z.uuid(),
+  task_id: z.uuid(),
+})
+
+/**
+ * Task stopped
+ */
+export const zPostAgentByAgentIdWorkbenchChatMessagesByTaskIdStopResponse = zSimpleResultResponse
+
+export const zGetAgentByAgentIdWorkbenchMessagesPath = z.object({
+  agent_id: z.uuid(),
+})
+
+export const zGetAgentByAgentIdWorkbenchMessagesQuery = z.object({
+  conversation_id: z.string(),
+  first_id: z.string().optional(),
+  limit: z.int().gte(1).lte(100).optional().default(20),
+})
+
+/**
+ * Own messages
+ */
+export const zGetAgentByAgentIdWorkbenchMessagesResponse = zMessageInfiniteScrollPaginationResponse
+
+export const zGetAgentByAgentIdWorkbenchParametersPath = z.object({
+  agent_id: z.uuid(),
+})
+
+/**
+ * Published chat parameters
+ */
+export const zGetAgentByAgentIdWorkbenchParametersResponse = zParameters

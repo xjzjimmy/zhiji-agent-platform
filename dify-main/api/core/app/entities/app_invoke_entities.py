@@ -65,6 +65,11 @@ class InvokeFrom(StrEnum):
         return self in (InvokeFrom.DEBUGGER, InvokeFrom.EXPLORE)
 
 
+def workbench_task_owner(tenant_id: str, app_id: str, account_id: str) -> str:
+    """Bind published console Agent cancellation to the same workspace, App and account as generation."""
+    return f"workbench:{tenant_id}:{app_id}:{account_id}"
+
+
 def get_credit_usage_app_type(app_mode: AppMode | str | None) -> CreditUsageAppType:
     """Return the top-level application type for an app mode."""
     if app_mode is None:

@@ -286,6 +286,8 @@ class BindingFileService:
 def resolve_binding_path(path: str, layout: RuntimeLayout) -> str:
     """Resolve convenient Binding paths without adding a containment policy."""
 
+    if path.lower().startswith(("http://", "https://")):
+        raise BindingFileError("invalid_binding_path", "Binding file operations require a filesystem path")
     if path == "~":
         candidate = layout.home_dir
     elif path.startswith("~/"):

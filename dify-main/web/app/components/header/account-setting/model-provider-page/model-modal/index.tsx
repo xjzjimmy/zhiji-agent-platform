@@ -40,6 +40,7 @@ import ModelIcon from '@/app/components/header/account-setting/model-provider-pa
 import { toast } from '@/app/notifications'
 import { useCredentialPermissions } from '@/hooks/use-credential-permissions'
 import { useRenderI18nObject } from '@/hooks/use-i18n'
+import { consoleClient } from '@/service/console'
 import { getHttpErrorBodyMessage } from '@/service/http-error'
 import { ModelProviderQuotaGetPaid } from '@/types/model-provider'
 import { isAbortError } from '@/utils/is-abort-error'
@@ -109,6 +110,10 @@ const ModelModal: FC<ModelModalProps> = ({
     (Credential & { addNewCredential?: boolean }) | undefined
   >()
   const credentialFormRef = useRef<FormRefObject>(null)
+  const isVerifyingRef = useRef(false)
+  const [connectionStatus, setConnectionStatus] = useState<'pending' | 'success' | 'error' | null>(
+    null,
+  )
   const isEditMode =
     !!credential &&
     !!Object.keys(formSchemasValue || {}).filter((key) => {
@@ -117,7 +122,27 @@ const ModelModal: FC<ModelModalProps> = ({
     canManageCredential
 
   const formId = useId()
-  useImperativeHandle(ref, () => ({ isPending: () => doingActionRef.current }), [doingActionRef])
+  useImperativeHandle(
+    ref,
+    () => ({ isPending: () => doingActionRef.current || isVerifyingRef.current }),
+    [doingActionRef],
+  )
+
+  const usesFixedModel =
+    mode === ModelModalModeEnum.configModelCredential ||
+    (mode === ModelModalModeEnum.addCustomModelToModelList && selectedCredential?.addNewCredential)
+  const isModelCredentialForm = mode === ModelModalModeEnum.configCustomModel || usesFixedModel
+  const getModelFields = useCallback(
+    (values: Record<string, unknown>) => ({
+      model: usesFixedModel
+        ? (model?.model ?? currentCustomConfigurationModelFixedFields?.__model_name)
+        : values.__model_name,
+      model_type: usesFixedModel
+        ? (model?.model_type ?? currentCustomConfigurationModelFixedFields?.__model_type)
+        : values.__model_type,
+    }),
+    [usesFixedModel, model, currentCustomConfigurationModelFixedFields],
+  )
 
   const finish = useCallback(
     async (request: Promise<void>, values?: Record<string, unknown>) => {
@@ -139,7 +164,7 @@ const ModelModal: FC<ModelModalProps> = ({
   )
 
   const handleSave = useCallback(() => {
-    if (doingActionRef.current) return
+    if (doingActionRef.current || isVerifyingRef.current) return
     if (
       mode === ModelModalModeEnum.addCustomModelToModelList &&
       selectedCredential &&
@@ -160,42 +185,16 @@ const ModelModal: FC<ModelModalProps> = ({
     }) || { isCheckValidated: false, values: {} }
     if (!isCheckValidated) return
 
-    let modelNameAndTypeValues = values
-    if (
-      mode === ModelModalModeEnum.configModelCredential ||
-      (mode === ModelModalModeEnum.addCustomModelToModelList &&
-        selectedCredential?.addNewCredential)
-    ) {
-      const modelContext =
-        model ??
-        (currentCustomConfigurationModelFixedFields
-          ? {
-              model: currentCustomConfigurationModelFixedFields.__model_name,
-              model_type: currentCustomConfigurationModelFixedFields.__model_type,
-            }
-          : undefined)
-      if (!modelContext) return
-
-      modelNameAndTypeValues = {
-        __model_name: modelContext.model,
-        __model_type: modelContext.model_type,
-      }
-    }
-    const { __model_name, __model_type } = modelNameAndTypeValues
+    const { model: modelName, model_type: modelType } = getModelFields(values)
     const { __authorization_name__, ...rest } = values
-    const shouldSaveModelCredential =
-      mode === ModelModalModeEnum.configCustomModel ||
-      mode === ModelModalModeEnum.configModelCredential ||
-      (mode === ModelModalModeEnum.addCustomModelToModelList &&
-        selectedCredential?.addNewCredential)
-    if (shouldSaveModelCredential && (!__model_name || !__model_type)) return
+    if (isModelCredentialForm && (typeof modelName !== 'string' || !modelName || !modelType)) return
 
     void finish(
       handleSaveCredential({
         credential_id: credential?.credential_id,
         credentials: rest,
         name: __authorization_name__,
-        ...(shouldSaveModelCredential ? { model: __model_name, model_type: __model_type } : {}),
+        ...(isModelCredentialForm ? { model: modelName, model_type: modelType } : {}),
       }),
       values,
     )
@@ -203,7 +202,8 @@ const ModelModal: FC<ModelModalProps> = ({
     mode,
     selectedCredential,
     model,
-    currentCustomConfigurationModelFixedFields,
+    getModelFields,
+    isModelCredentialForm,
     canUseCredential,
     canCreateCredential,
     canManageCredential,
@@ -297,8 +297,76 @@ const ModelModal: FC<ModelModalProps> = ({
       ? [...modelNameAndTypeFormSchemas, ...formSchemas]
       : formSchemas
   const notAllowCustomCredential = provider.allow_custom_token === false
+  const credentialSchema = providerFormSchemaPredefined
+    ? provider.provider_credential_schema
+    : provider.model_credential_schema
+  const canVerify =
+    showCredentialForm &&
+    !credential &&
+    canCreateCredential &&
+    !notAllowCustomCredential &&
+    !!credentialSchema
+  const isBusy = doingAction || connectionStatus === 'pending'
   const isOfficialOpenAIProvider =
     provider.provider === ModelProviderQuotaGetPaid.OPENAI || provider.provider === 'openai'
+
+  const handleVerify = async () => {
+    if (!canVerify || isLoading || doingActionRef.current || isVerifyingRef.current) return
+
+    const draft = credentialFormRef.current?.getFormValues({ needCheckValidatedValues: true })
+    if (!draft?.isCheckValidated) return
+
+    const { values } = draft
+    const activeSchemas =
+      credentialSchema?.credential_form_schemas.filter(({ show_on }) =>
+        show_on.every(({ variable, value }) => values[variable] === value),
+      ) ?? []
+    const invalidField = activeSchemas.find(({ variable, type, required }) => {
+      const value = values[variable]
+      return (
+        (required && typeof value === 'string' && !value.trim()) ||
+        (type === FormTypeEnum.secretInput && value === '[__HIDDEN__]')
+      )
+    })
+    if (invalidField) {
+      setConnectionStatus('error')
+      return
+    }
+
+    const { model: modelName, model_type: modelType } = getModelFields(values)
+    const validModelType = provider.supported_model_types.find((type) => type === modelType)
+    const modelFields =
+      typeof modelName === 'string' && modelName.trim() && validModelType
+        ? { model: modelName, model_type: validModelType }
+        : null
+    if (isModelCredentialForm && !modelFields) {
+      setConnectionStatus('error')
+      return
+    }
+
+    const credentials = Object.fromEntries(
+      activeSchemas.map(({ variable }) => [variable, values[variable]]),
+    )
+    const params = { provider: provider.provider }
+    const client = consoleClient.workspaces.current.modelProviders.byProvider
+    const options = { context: { silent: true } }
+    isVerifyingRef.current = true
+    setConnectionStatus('pending')
+    try {
+      const response =
+        isModelCredentialForm && modelFields
+          ? await client.models.credentials.validate.post(
+              { params, body: { ...modelFields, credentials } },
+              options,
+            )
+          : await client.credentials.validate.post({ params, body: { credentials } }, options)
+      setConnectionStatus(response.result)
+    } catch (error) {
+      setConnectionStatus(isAbortError(error) ? null : 'error')
+    } finally {
+      isVerifyingRef.current = false
+    }
+  }
 
   return (
     <>
@@ -307,7 +375,7 @@ const ModelModal: FC<ModelModalProps> = ({
         {modalDesc}
         {modalModel}
         <DialogHeaderCloseButton
-          disabled={doingAction}
+          disabled={isBusy}
           aria-label={t(($) => $['operation.close'], { ns: 'common' })}
         />
       </DialogHeader>
@@ -315,9 +383,12 @@ const ModelModal: FC<ModelModalProps> = ({
         {mode === ModelModalModeEnum.addCustomModelToModelList && (
           <CredentialSelector
             credentials={available_credentials || []}
-            onSelect={setSelectedCredential}
+            onSelect={(selected) => {
+              setSelectedCredential(selected)
+              setConnectionStatus(null)
+            }}
             selectedCredential={selectedCredential}
-            disabled={isLoading || doingAction}
+            disabled={isLoading || isBusy}
             notAllowAddNewCredential={notAllowCustomCredential || !canCreateCredential}
           />
         )}
@@ -334,10 +405,11 @@ const ModelModal: FC<ModelModalProps> = ({
         )}
         {!isLoading && showCredentialForm && (
           <AuthForm
-            disabled={doingAction}
+            disabled={isBusy}
             id={formId}
             preventDefaultSubmit
             onSubmit={handleSave}
+            onChange={() => setConnectionStatus(null)}
             formSchemas={
               fields.map((formSchema) => {
                 return {
@@ -358,6 +430,18 @@ const ModelModal: FC<ModelModalProps> = ({
             inputClassName="justify-start"
             ref={credentialFormRef}
           />
+        )}
+        {connectionStatus && (
+          <div
+            role="status"
+            className={`mt-3 system-sm-regular ${connectionStatus === 'error' ? 'text-text-destructive' : 'text-text-secondary'}`}
+          >
+            {connectionStatus === 'pending'
+              ? t(($) => $['provider.validating'], { ns: 'common' })
+              : connectionStatus === 'success'
+                ? t(($) => $['modelProvider.auth.connectionSuccessful'], { ns: 'modelProvider' })
+                : t(($) => $['modelProvider.auth.connectionFailed'], { ns: 'modelProvider' })}
+          </div>
         )}
       </DialogBody>
       <DialogFooter>
@@ -389,7 +473,12 @@ const ModelModal: FC<ModelModalProps> = ({
             {t(($) => $['operation.remove'], { ns: 'common' })}
           </Button>
         )}
-        <DialogClose render={<Button disabled={doingAction} />}>
+        {canVerify && (
+          <Button type="button" disabled={isLoading || isBusy} onClick={() => void handleVerify()}>
+            {t(($) => $['modelProvider.auth.testConnection'], { ns: 'modelProvider' })}
+          </Button>
+        )}
+        <DialogClose render={<Button disabled={isBusy} />}>
           {t(($) => $['operation.cancel'], { ns: 'common' })}
         </DialogClose>
         <Button
@@ -397,7 +486,7 @@ const ModelModal: FC<ModelModalProps> = ({
           type={showCredentialForm ? 'submit' : 'button'}
           form={showCredentialForm ? formId : undefined}
           onClick={showCredentialForm ? undefined : handleSave}
-          disabled={isLoading || doingAction || !canSaveCredentialChange}
+          disabled={isLoading || isBusy || !canSaveCredentialChange}
         >
           {saveButtonText}
         </Button>

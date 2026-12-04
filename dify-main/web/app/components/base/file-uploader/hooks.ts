@@ -30,12 +30,12 @@ import { useFileStore } from './store'
 import { useFileUploadContext } from './upload-context'
 import {
   fileUpload,
+  getConfiguredFileType,
   getFileUploadErrorMessage,
-  getSupportFileType,
   isAllowedFileExtension,
 } from './utils'
 
-export const getFileSizeLimit = (fileUploadConfig?: UploadConfig) => {
+export const getFileSizeLimit = (fileUploadConfig?: Partial<UploadConfig>) => {
   const imgSizeLimit =
     Number(fileUploadConfig?.image_file_size_limit) * 1024 * 1024 || IMG_SIZE_LIMIT
   const docSizeLimit = Number(fileUploadConfig?.file_size_limit) * 1024 * 1024 || FILE_SIZE_LIMIT
@@ -266,10 +266,11 @@ export const useFile = (fileConfig: FileUpload, noNeedToCheckEnable = true) => {
             type: res.mime_type ?? '',
             size: res.size,
             progress: 100,
-            supportFileType: getSupportFileType(
+            supportFileType: getConfiguredFileType(
               res.name,
               res.mime_type ?? '',
-              allowedFileTypes?.includes(SupportUploadFileTypes.custom),
+              allowedFileTypes,
+              fileConfig.allowMixedFileTypes,
             ),
             uploadedId: res.id,
             url: res.url ?? url,
@@ -280,6 +281,7 @@ export const useFile = (fileConfig: FileUpload, noNeedToCheckEnable = true) => {
               res.mime_type ?? '',
               fileConfig.allowed_file_types || [],
               fileConfig.allowed_file_extensions || [],
+              fileConfig.allowMixedFileTypes,
             )
           ) {
             toast.error(
@@ -313,6 +315,7 @@ export const useFile = (fileConfig: FileUpload, noNeedToCheckEnable = true) => {
       handleRemoveFile,
       fileConfig?.allowed_file_types,
       fileConfig.allowed_file_extensions,
+      fileConfig.allowMixedFileTypes,
       startProgressTimer,
       uploadStrategy,
       params.token,
@@ -345,6 +348,7 @@ export const useFile = (fileConfig: FileUpload, noNeedToCheckEnable = true) => {
           file.type,
           fileConfig.allowed_file_types || [],
           fileConfig.allowed_file_extensions || [],
+          fileConfig.allowMixedFileTypes,
         )
       ) {
         toast.error(
@@ -352,11 +356,11 @@ export const useFile = (fileConfig: FileUpload, noNeedToCheckEnable = true) => {
         )
         return
       }
-      const allowedFileTypes = fileConfig.allowed_file_types
-      const fileType = getSupportFileType(
+      const fileType = getConfiguredFileType(
         file.name,
         file.type,
-        allowedFileTypes?.includes(SupportUploadFileTypes.custom),
+        fileConfig.allowed_file_types,
+        fileConfig.allowMixedFileTypes,
       )
       if (!checkSizeLimit(fileType, file.size)) return
 
@@ -374,11 +378,7 @@ export const useFile = (fileConfig: FileUpload, noNeedToCheckEnable = true) => {
             size: file.size,
             progress: 0,
             transferMethod: TransferMethod.local_file,
-            supportFileType: getSupportFileType(
-              file.name,
-              file.type,
-              allowedFileTypes?.includes(SupportUploadFileTypes.custom),
-            ),
+            supportFileType: fileType,
             originalFile: file,
             base64Url: isImage ? (reader.result as string) : '',
           }
@@ -432,6 +432,7 @@ export const useFile = (fileConfig: FileUpload, noNeedToCheckEnable = true) => {
       localUploadUrl,
       fileConfig?.allowed_file_types,
       fileConfig?.allowed_file_extensions,
+      fileConfig.allowMixedFileTypes,
       fileConfig?.enabled,
       fileStore,
     ],

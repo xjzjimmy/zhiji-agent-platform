@@ -1,3 +1,6 @@
+import type { InputForm } from '../../chat/type'
+import type { ChatConfig, Inputs } from '../../types'
+import type { ChatWithHistoryContextValue } from '../context'
 import { Input } from '@langgenius/dify-ui/input'
 import {
   Select,
@@ -24,8 +27,6 @@ type Props = Readonly<{
 }>
 
 const InputsFormContent = ({ showTip }: Props) => {
-  const { t } = useTranslation(['share', 'workflow'])
-  const baseId = useId()
   const {
     appParams,
     clearChatList,
@@ -53,7 +54,7 @@ const InputsFormContent = ({ showTip }: Props) => {
       }
 
   const handleFormChange = useCallback(
-    (variable: string, value: any) => {
+    (variable: string, value: Inputs[string] | undefined) => {
       setCurrentConversationInputs({
         ...currentConversationInputs,
         [variable]: value,
@@ -71,6 +72,41 @@ const InputsFormContent = ({ showTip }: Props) => {
     ],
   )
 
+  return (
+    <ChatInputFields
+      inputsForms={inputsForms}
+      inputsFormValue={inputsFormValue}
+      fileInputsFormValue={fileInputsFormValue}
+      handleFormChange={handleFormChange}
+      systemParameters={appParams?.system_parameters}
+      currentConversationId={currentConversationId}
+      clearChatList={clearChatList}
+      showTip={showTip}
+    />
+  )
+}
+
+export function ChatInputFields({
+  inputsForms,
+  inputsFormValue,
+  fileInputsFormValue,
+  handleFormChange,
+  systemParameters,
+  currentConversationId,
+  clearChatList,
+  showTip,
+}: {
+  inputsForms: InputForm[]
+  inputsFormValue?: ChatWithHistoryContextValue['currentConversationInputs']
+  fileInputsFormValue?: ChatWithHistoryContextValue['currentConversationInputs']
+  handleFormChange: (variable: string, value: Inputs[string] | undefined) => void
+  systemParameters?: ChatConfig['system_parameters']
+  currentConversationId?: string
+  clearChatList?: boolean
+  showTip?: boolean
+}) {
+  const { t } = useTranslation(['share', 'workflow'])
+  const baseId = useId()
   const visibleInputsForms = inputsForms.filter((form) => form.hide !== true)
 
   return (
@@ -160,7 +196,7 @@ const InputsFormContent = ({ showTip }: Props) => {
                 allowed_file_extensions: form.allowed_file_extensions,
                 allowed_file_upload_methods: form.allowed_file_upload_methods,
                 number_limits: 1,
-                fileUploadConfig: (appParams as any).system_parameters,
+                fileUploadConfig: systemParameters,
               }}
             />
           )}
@@ -174,7 +210,7 @@ const InputsFormContent = ({ showTip }: Props) => {
                 allowed_file_extensions: form.allowed_file_extensions,
                 allowed_file_upload_methods: form.allowed_file_upload_methods,
                 number_limits: form.max_length,
-                fileUploadConfig: (appParams as any).system_parameters,
+                fileUploadConfig: systemParameters,
               }}
             />
           )}

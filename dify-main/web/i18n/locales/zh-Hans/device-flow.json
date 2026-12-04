@@ -39,7 +39,7 @@
   "errorSso.backToLoginOptions": "← 返回登录选项",
   "errorSso.title": "登录未能完成",
   "ssoError.default": "单点登录未能完成，请重试。",
-  "ssoError.emailBelongsTo智己Account": "此身份已关联 智己 账户，请改用“使用 智己 账户登录”。",
+  "ssoError.emailBelongsToDifyAccount": "此身份已关联 智己 账户，请改用“使用 智己 账户登录”。",
   "success.goToConsole": "前往 智己 控制台 →",
   "success.subtitle": "请返回终端以继续。",
   "success.title": "您已登录",

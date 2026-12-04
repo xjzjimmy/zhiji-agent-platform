@@ -112,7 +112,7 @@ const Header: FC<IHeaderProps> = ({
                     className="block h-5 w-auto"
                   />
                 ) : (
-                  <DifyLogo alt="Dify" size="small" />
+                  <DifyLogo size="small" />
                 )}
               </div>
             )}

@@ -146,7 +146,7 @@
   "detailPanel.toolSelector.unsupportedContent2": "点击切换版本",
   "detailPanel.toolSelector.unsupportedMCPTool": "当前选定的 Agent 策略集成版本不支持 MCP 工具。",
   "detailPanel.toolSelector.unsupportedTitle": "不支持的 Action",
-  "difyVersionNotCompatible": "当前 智己 版本不兼容该集成，其最低版本要求为 {{minimal智己Version}}",
+  "difyVersionNotCompatible": "当前 智己 版本不兼容该集成，其最低版本要求为 {{minimalDifyVersion}}",
   "endpointsEnabled": "{{num}} 个端点已启用",
   "error.fetchReleasesError": "无法获取发布版本。请稍后再试。",
   "error.inValidGitHubUrl": "无效的 GitHub URL。请输入格式为 https://github.com/owner/repo 的有效 URL",

@@ -74,7 +74,7 @@ function DatasetFirstEmptyState({
       <div className="relative min-h-130 flex-1 overflow-hidden">
         <div
           className={cn(
-            'pointer-events-none absolute inset-x-8 inset-y-2 grid-rows-4 gap-2.5',
+            'pointer-events-none absolute inset-x-4 inset-y-2 grid-rows-4 gap-3 sm:inset-x-8',
             MAIN_NAV_APP_CARD_GRID_CLASS_NAME,
           )}
         >

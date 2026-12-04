@@ -256,7 +256,7 @@ export function NewKnowledgeList() {
       aria-label={t(($) => $.new)}
       className="relative flex grow flex-col overflow-y-auto bg-background-body focus-visible:outline-2 focus-visible:outline-state-accent-solid"
     >
-      <header className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 bg-background-body px-4 pt-3.5 pb-2 sm:px-8">
+      <header className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 bg-background-body px-4 pt-4 pb-3 sm:px-8">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
           <TagFilter
             type="knowledge"
@@ -367,7 +367,7 @@ export function NewKnowledgeList() {
               // Safari list semantics: https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/list-style#accessibility
               // oxlint-disable-next-line jsx-a11y/no-redundant-roles -- Dify's preflight removes list markers.
               role="list"
-              className={cn('gap-2.5', MAIN_NAV_APP_CARD_GRID_CLASS_NAME)}
+              className={cn('gap-3', MAIN_NAV_APP_CARD_GRID_CLASS_NAME)}
               aria-label={t(($) => $.knowledge, { ns: 'dataset' })}
             >
               {pendingUpgradeCards.map((upgrade) => (

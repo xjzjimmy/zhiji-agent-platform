@@ -25,7 +25,7 @@ export function HomeTemplatesHeader({
 
   return (
     <div className="sticky top-0 z-10 bg-background-body">
-      <div className="flex items-center gap-2 px-8 pt-6">
+      <div className="flex items-center gap-2 px-4 pt-6 sm:px-8">
         <h2
           id="home-templates-title"
           className="min-w-0 flex-1 truncate system-xl-medium text-text-primary"
@@ -48,7 +48,7 @@ export function HomeTemplatesHeader({
         )}
       </div>
 
-      <div className="flex items-start justify-between gap-2 px-8 pt-3 pb-3">
+      <div className="flex items-start justify-between gap-2 px-4 pt-3 pb-3 sm:px-8">
         <Category
           className="min-w-0"
           list={categories}

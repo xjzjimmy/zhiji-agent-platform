@@ -56,7 +56,7 @@ def create_agent_stub_app(settings: ServerSettings | None = None) -> FastAPI:
         if resolved_settings.inner_api_key
         else None
     )
-    app = FastAPI(title="Dify Agent Stub Server", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(title="智己 Agent Stub Server", version="0.1.0", lifespan=lifespan)
     app.include_router(
         create_agent_stub_router(
             token_codec=resolved_settings.create_agent_stub_token_codec(),

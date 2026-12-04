@@ -41,11 +41,11 @@ export function MainNavSearchButton({
           type="button"
           aria-label={t(($) => $['gotoAnything.searchTitle'], { ns: 'app' })}
           aria-keyshortcuts={ariaKeyShortcuts}
-          className="flex h-8 items-center gap-1.5 overflow-hidden rounded-[10px] p-2 text-text-tertiary transition-colors hover:bg-state-base-hover hover:text-text-secondary"
+          className="platform-topbar-action flex items-center gap-1.5 overflow-hidden px-2"
         />
       }
     >
-      <span aria-hidden className="i-custom-vender-main-nav-quick-search h-4 w-4" />
+      <span aria-hidden className="i-custom-vender-lucide-search size-4" />
       <Kbd
         aria-hidden="true"
         data-pending={displayPlatform === null ? '' : undefined}

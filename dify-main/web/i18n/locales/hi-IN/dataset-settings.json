@@ -5,7 +5,7 @@
   "form.chunkStructure.learnMore": "और अधिक सीखें",
   "form.chunkStructure.title": "खंड संरचना",
   "form.desc": "ज्ञान विवरण",
-  "form.descPlaceholder": "इस ज्ञान के सामग्रियां क्या हैं? एक विस्तृत विवरण को AI को निहितार्थों की पहचान करने में मदद मिले। यदि शून्य है, Dify आपके पूर्वानुमान का उपयोग करेगा।",
+  "form.descPlaceholder": "इस ज्ञान के सामग्रियां क्या हैं? एक विस्तृत विवरण को AI को निहितार्थों की पहचान करने में मदद मिले। यदि शून्य है, Zhiji आपके पूर्वानुमान का उपयोग करेगा।",
   "form.embeddingModel": "एम्बेडिंग मॉडल",
   "form.embeddingModelTip": "एम्बेडिंग मॉडल को बदलें, कृपया ",
   "form.embeddingModelTipLink": "सेटिंग्ज",

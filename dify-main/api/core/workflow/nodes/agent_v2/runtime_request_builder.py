@@ -547,7 +547,7 @@ class WorkflowAgentRuntimeRequestBuilder:
     def _resolve_prompt_payload_value(cls, value: Any) -> tuple[Any, bool]:
         # File-valued workflow context must surface as Agent Stub download
         # mappings so the model can materialize those inputs with
-        # `dify-agent file download TRANSFER_METHOD REFERENCE_OR_URL` inside the sandbox.
+        # `zhiji-agent file download TRANSFER_METHOD REFERENCE_OR_URL` inside the sandbox.
         download_mapping = cls._agent_stub_download_mapping(value)
         if download_mapping is not None:
             return download_mapping, True
@@ -715,7 +715,7 @@ class WorkflowAgentRuntimeRequestBuilder:
 
         For files produced inside an Agent run, the supported persisted shape is
         narrower than the full CLI upload stdout: the sandbox must upload the
-        local artifact via ``dify-agent file upload <path>``, then use the
+        local artifact via ``zhiji-agent file upload <path>``, then use the
         returned ``reference`` inside the accepted ``tool_file`` mapping shape
         for structured ``final_output``. ``local_file`` and ``datasource_file``
         are valid for existing file references in workflow context, not for
@@ -725,7 +725,7 @@ class WorkflowAgentRuntimeRequestBuilder:
             "title": "AgentStubFileMapping",
             "description": (
                 "Agent output file mapping. Use `tool_file` with `reference` for files uploaded by "
-                "`dify-agent file upload <path>`; use `remote_url` only for files already reachable by URL."
+                "`zhiji-agent file upload <path>`; use `remote_url` only for files already reachable by URL."
             ),
             "anyOf": [
                 {
@@ -742,8 +742,8 @@ class WorkflowAgentRuntimeRequestBuilder:
                             "minLength": 1,
                             "pattern": _CANONICAL_DIFY_FILE_REFERENCE_PATTERN,
                             "description": (
-                                "Canonical Dify file reference returned by `dify-agent file upload <path>`. "
-                                "Never use a local path, filename, URL, or synthesized dify-file-ref here."
+                                "Canonical platform file reference returned by `zhiji-agent file upload <path>`. "
+                                "Never use a local path, filename, URL, or synthesized file reference here."
                             ),
                         },
                     },
@@ -773,7 +773,7 @@ class WorkflowAgentRuntimeRequestBuilder:
         for output in declared_outputs:
             if output.type == DeclaredOutputType.FILE:
                 file_output_lines.append(
-                    f"- `{output.name}`: create the file in the sandbox, run `dify-agent file upload <path>`, "
+                    f"- `{output.name}`: create the file in the sandbox, run `zhiji-agent file upload <path>`, "
                     f"then set `final_output.{output.name}` to a `tool_file` mapping using the returned "
                     f"`reference`. Do not call `final_output` before the upload command succeeds. Do not use "
                     "the local path, filename, URL, or a synthesized/base64-encoded value as the `reference`."
@@ -784,7 +784,7 @@ class WorkflowAgentRuntimeRequestBuilder:
                 and output.array_item.type == DeclaredOutputType.FILE
             ):
                 file_output_lines.append(
-                    f"- `{output.name}`: for every produced file, run `dify-agent file upload <path>` and set "
+                    f"- `{output.name}`: for every produced file, run `zhiji-agent file upload <path>` and set "
                     f"`final_output.{output.name}` to an array of `tool_file` mappings using the returned "
                     f"`reference` values. Do not call `final_output` before all upload commands succeed. Do not use "
                     "local paths, filenames, URLs, or synthesized/base64-encoded values as `reference` values."

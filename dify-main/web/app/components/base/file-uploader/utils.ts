@@ -200,11 +200,13 @@ export const getProcessedFilesFromResponse = (files: FileResponse[]) => {
 export const getSupportFileExtensionList = (
   allowFileTypes: string[],
   allowFileExtensions: string[],
+  allowMixedFileTypes = false,
 ) => {
-  if (allowFileTypes.includes(SupportUploadFileTypes.custom))
-    return allowFileExtensions.map((item) => item.slice(1).toUpperCase())
+  const standardExtensions = allowFileTypes.flatMap((type) => FILE_EXTS[type] ?? [])
+  if (!allowFileTypes.includes(SupportUploadFileTypes.custom)) return standardExtensions
 
-  return allowFileTypes.map((type) => FILE_EXTS[type]).flat()
+  const customExtensions = allowFileExtensions.map((item) => item.replace(/^\./, '').toUpperCase())
+  return allowMixedFileTypes ? [...standardExtensions, ...customExtensions] : customExtensions
 }
 
 export const isAllowedFileExtension = (
@@ -212,10 +214,27 @@ export const isAllowedFileExtension = (
   fileMimetype: string,
   allowFileTypes: string[],
   allowFileExtensions: string[],
+  allowMixedFileTypes = false,
 ) => {
-  return getSupportFileExtensionList(allowFileTypes, allowFileExtensions).includes(
-    getFileExtension(fileName, fileMimetype).toUpperCase(),
-  )
+  return getSupportFileExtensionList(
+    allowFileTypes,
+    allowFileExtensions,
+    allowMixedFileTypes,
+  ).includes(getFileExtension(fileName, fileMimetype).toUpperCase())
+}
+
+export const getConfiguredFileType = (
+  fileName: string,
+  mimeType: string,
+  allowedFileTypes: string[] = [],
+  allowMixedFileTypes = false,
+) => {
+  const fileType = getSupportFileType(fileName, mimeType)
+  const isCustom = allowedFileTypes.includes(SupportUploadFileTypes.custom)
+  if (isCustom && (!allowMixedFileTypes || !allowedFileTypes.includes(fileType)))
+    return SupportUploadFileTypes.custom
+
+  return fileType
 }
 
 export const getFilesInLogs = (rawData: any) => {

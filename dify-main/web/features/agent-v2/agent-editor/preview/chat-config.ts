@@ -39,6 +39,9 @@ const defaultSystemParameters: ChatConfig['system_parameters'] = {
   workflow_file_upload_limit: 0,
 }
 
+type AgentChatFileUploadConfig = NonNullable<ChatConfig['file_upload']> &
+  Pick<FileUpload, 'allowMixedFileTypes' | 'fileUploadConfig'>
+
 const disabledFileUploadConfig = {
   enabled: false,
   allowed_file_upload_methods: [TransferMethod.local_file, TransferMethod.remote_url],
@@ -53,27 +56,45 @@ const disabledFileUploadConfig = {
   },
   max_length: 0,
   number_limits: 0,
-} as ChatConfig['file_upload'] & {
-  fileUploadConfig: ChatConfig['system_parameters']
-}
+} as AgentChatFileUploadConfig
 
 const defaultFileUploadMethods = [TransferMethod.local_file, TransferMethod.remote_url]
+const standardFileTypes = [
+  SupportUploadFileTypes.document,
+  SupportUploadFileTypes.image,
+  SupportUploadFileTypes.audio,
+  SupportUploadFileTypes.video,
+]
+const archiveFileExtensions = ['.zip', '.apk']
 
-const toPreviewFileUploadConfig = (fileUpload: FileUpload | undefined) => {
+export const toAgentChatFileUploadConfig = (
+  fileUpload: FileUpload | undefined,
+): AgentChatFileUploadConfig => {
   if (!fileUpload?.enabled) return disabledFileUploadConfig
 
   const allowedFileUploadMethods = fileUpload.allowed_file_upload_methods?.length
     ? fileUpload.allowed_file_upload_methods
     : defaultFileUploadMethods
   const numberLimits = fileUpload.number_limits ?? fileUpload.image?.number_limits ?? 3
+  const allowedFileTypes = fileUpload.allowed_file_types?.length
+    ? fileUpload.allowed_file_types
+    : [SupportUploadFileTypes.image]
+  const useDefaultArchiveExtensions =
+    allowedFileTypes.length === standardFileTypes.length &&
+    standardFileTypes.every((type) => allowedFileTypes.includes(type)) &&
+    allowedFileUploadMethods.includes(TransferMethod.local_file)
 
   return {
     ...disabledFileUploadConfig,
     ...fileUpload,
     enabled: true,
-    allowed_file_types: fileUpload.allowed_file_types?.length
-      ? fileUpload.allowed_file_types
-      : [SupportUploadFileTypes.image],
+    ...(useDefaultArchiveExtensions
+      ? {
+          allowed_file_types: [...allowedFileTypes, SupportUploadFileTypes.custom],
+          allowed_file_extensions: archiveFileExtensions,
+          allowMixedFileTypes: true,
+        }
+      : { allowed_file_types: allowedFileTypes }),
     allowed_file_upload_methods: allowedFileUploadMethods,
     number_limits: numberLimits,
     fileUploadConfig: fileUpload.fileUploadConfig ?? defaultSystemParameters,
@@ -86,7 +107,7 @@ const toPreviewFileUploadConfig = (fileUpload: FileUpload | undefined) => {
         : allowedFileUploadMethods,
       number_limits: numberLimits,
     },
-  } as ChatConfig['file_upload']
+  } as AgentChatFileUploadConfig
 }
 
 const getModelSettings = (agentSoulConfig?: AgentSoulConfig) =>
@@ -257,7 +278,7 @@ export const buildChatConfig = ({
       },
     },
     dataset_configs: toLegacyPreviewDatasetConfigs(agentSoulConfig?.knowledge),
-    file_upload: toPreviewFileUploadConfig(appFeatures.file_upload),
+    file_upload: toAgentChatFileUploadConfig(appFeatures.file_upload),
     system_parameters: defaultSystemParameters,
     supportCitationHitInfo: true,
   }

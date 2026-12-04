@@ -1,0 +1,173 @@
+@layer components {
+  .platform-console {
+    --platform-line: rgb(18 23 19 / 0.08);
+    --platform-topbar-bg: rgb(248 249 246 / 0.9);
+    --platform-action-bg: rgb(255 255 255 / 0.7);
+    --platform-action-hover: #fff;
+    --platform-action-hover-border: rgb(20 25 21 / 0.16);
+    --platform-action-text: #68716a;
+    --platform-breadcrumb-text: #69746b;
+    --platform-breadcrumb-current: #303631;
+
+    background: radial-gradient(circle at 88% 0%, rgb(200 243 106 / 0.09), transparent 19rem)
+      var(--color-background-body);
+  }
+
+  :where(html:not([data-theme='dark'])) .platform-console {
+    --color-background-body: #f4f5f1;
+    --color-background-body-transparent: rgb(244 245 241 / 0);
+    --color-background-default-subtle: #f8f9f6;
+    --color-background-default-hover: #f4f5f1;
+    --color-background-default-hover-alpha-0: rgb(244 245 241 / 0);
+    --color-background-section-burn: #eef0ea;
+    --color-components-card-bg: #fff;
+    --color-components-card-border: var(--platform-line);
+    --color-components-panel-border: var(--platform-line);
+    --color-components-panel-border-subtle: var(--platform-line);
+    --color-divider-regular: rgb(18 23 19 / 0.1);
+    --color-text-primary: #202421;
+    --color-text-secondary: #48524b;
+    --color-text-tertiary: #626e64;
+    --color-components-button-primary-bg: #171a18;
+    --color-components-button-primary-bg-hover: #303731;
+    --color-components-button-primary-bg-disabled: #e5e8e2;
+    --color-components-button-primary-text-disabled: #737d74;
+  }
+
+  :where([data-theme='dark']) .platform-console {
+    --platform-line: rgb(226 232 240 / 0.1);
+    --platform-topbar-bg: rgb(23 30 39 / 0.92);
+    --platform-action-bg: rgb(255 255 255 / 0.06);
+    --platform-action-hover: rgb(255 255 255 / 0.12);
+    --platform-action-hover-border: rgb(226 232 240 / 0.2);
+    --platform-action-text: var(--color-text-tertiary);
+    --platform-breadcrumb-text: var(--color-text-tertiary);
+    --platform-breadcrumb-current: var(--color-text-primary);
+  }
+
+  .platform-topbar {
+    position: relative;
+    border-bottom: 1px solid var(--platform-line);
+    background: var(--platform-topbar-bg);
+    backdrop-filter: blur(18px);
+  }
+
+  .platform-breadcrumb {
+    color: var(--platform-breadcrumb-text);
+  }
+
+  .platform-breadcrumb-current {
+    color: var(--platform-breadcrumb-current);
+  }
+
+  .platform-topbar-action {
+    height: 34px;
+    min-width: 34px;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--platform-line);
+    border-radius: 10px;
+    background: var(--platform-action-bg);
+    color: var(--platform-action-text);
+    transition:
+      background-color 160ms ease,
+      border-color 160ms ease,
+      color 160ms ease;
+  }
+
+  .platform-topbar-action:hover {
+    border-color: var(--platform-action-hover-border);
+    background: var(--platform-action-hover);
+    color: var(--color-text-primary);
+  }
+
+  .platform-page-icon {
+    display: flex;
+    width: 44px;
+    height: 44px;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--platform-line);
+    border-radius: 15px;
+    background: linear-gradient(145deg, #f8faef, #edf5da);
+    color: #53651f;
+    box-shadow: 0 8px 22px rgb(28 34 29 / 0.05);
+  }
+
+  :where([data-theme='dark']) .platform-page-icon {
+    background: linear-gradient(145deg, #30392a, #253024);
+    color: #c8f36a;
+  }
+
+  .platform-sidebar {
+    --color-background-body: #1e293b;
+    --color-background-default-hover: #334155;
+    --color-components-main-nav-text: #e2e8f0;
+    --color-components-main-nav-nav-button-text: #e2e8f0;
+    --color-components-main-nav-nav-button-bg-hover: rgb(51 65 85 / 0.7);
+    --color-components-menu-item-text: #e2e8f0;
+    --color-components-menu-item-text-hover: #fff;
+    --color-components-menu-item-bg-hover: rgb(51 65 85 / 0.7);
+    --color-components-menu-item-bg-active: rgb(59 130 246 / 0.2);
+    --color-components-panel-bg: #1e293b;
+    --color-components-panel-border: #334155;
+    --color-divider-subtle: #334155;
+    --color-state-base-hover: rgb(51 65 85 / 0.7);
+    --color-state-base-active: rgb(59 130 246 / 0.2);
+    --color-state-accent-solid: #93c5fd;
+    --color-text-accent-light-mode-only: #93c5fd;
+    --color-text-primary: #f8fafc;
+    --color-text-secondary: #e2e8f0;
+    --color-text-tertiary: #a7b6c9;
+
+    background: #1e293b;
+    color: #e2e8f0;
+    color-scheme: dark;
+  }
+
+  .platform-sidebar::before {
+    position: absolute;
+    z-index: 1;
+    inset: 0 0 auto;
+    height: 4px;
+    background: linear-gradient(90deg, #3b82f6, #06b6d4, #10b981);
+    content: '';
+    pointer-events: none;
+  }
+
+  .platform-sidebar-link {
+    color: var(--color-components-main-nav-nav-button-text);
+  }
+
+  .platform-sidebar-link:hover {
+    background: var(--color-components-main-nav-nav-button-bg-hover);
+    color: var(--color-components-menu-item-text-hover);
+  }
+
+  .platform-sidebar-link[aria-current='page'] {
+    background: var(--color-components-menu-item-bg-active);
+    color: #60a5fa;
+  }
+
+  .platform-sidebar-link[aria-current='page']::before {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    width: 4px;
+    height: 24px;
+    margin-block: auto;
+    border-radius: 0 4px 4px 0;
+    background: #60a5fa;
+    content: '';
+  }
+
+  .platform-auth {
+    background:
+      radial-gradient(ellipse at 0% 45%, rgb(29 78 216 / 0.28), transparent 45%),
+      radial-gradient(ellipse at 100% 0%, rgb(79 70 229 / 0.18), transparent 40%),
+      linear-gradient(rgb(148 163 184 / 0.04) 1px, transparent 1px) 0 0 / 56px 56px,
+      linear-gradient(90deg, rgb(148 163 184 / 0.04) 1px, transparent 1px) 0 0 / 56px 56px,
+      #0c1628;
+  }
+}

@@ -34,6 +34,7 @@ type SearchInputProps = {
   onValueChange: (value: string) => void
   placeholder?: string
   className?: string
+  searchIconClassName?: string
 } & Pick<
   InputGroupInputProps,
   'aria-describedby' | 'aria-label' | 'autoFocus' | 'disabled' | 'name' | 'onKeyDown'
@@ -43,6 +44,7 @@ export function SearchInput({
   ref,
   placeholder,
   className,
+  searchIconClassName = 'i-ri-search-line',
   value,
   onValueChange,
   name = 'query',
@@ -76,7 +78,7 @@ export function SearchInput({
       />
       <InputGroupAddon className="ps-1.75 pe-1.25">
         <span
-          className="i-ri-search-line size-4 text-components-input-text-placeholder"
+          className={cn('size-4 text-components-input-text-placeholder', searchIconClassName)}
           aria-hidden="true"
         />
       </InputGroupAddon>

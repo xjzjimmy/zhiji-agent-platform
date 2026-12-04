@@ -170,7 +170,7 @@ def create_app(settings: ServerSettings | None = None) -> FastAPI:
             if application_observability is not None:
                 await application_observability.aclose()
 
-    app = FastAPI(title="Dify Agent Run Server", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(title="智己 Agent Run Server", version="0.1.0", lifespan=lifespan)
     app.state.platform_observability = configure_server_observability(app, settings=resolved_settings)
 
     def get_store() -> RedisRunStore:

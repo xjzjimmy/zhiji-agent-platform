@@ -18,7 +18,7 @@ export const ALL_APPS_HEADING_ID = 'all-apps-heading'
 
 export function AppListSectionHeading({ id, label }: { id: string; label: string }) {
   return (
-    <div className="flex h-7 flex-col items-start px-8 pt-3">
+    <div className="flex h-7 flex-col items-start px-4 pt-3 sm:px-8">
       <div className="flex h-4 w-full items-center">
         <h2 id={id} className="system-xs-medium-uppercase text-text-tertiary uppercase">
           {label}

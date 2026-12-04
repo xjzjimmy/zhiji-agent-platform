@@ -99,9 +99,9 @@ Usage rules:
 
 Installed CLI:
 
-- `dify-agent` is already installed in this shell environment and can be used directly.
-- Use the generated `dify-agent ... --help` output in the config prompt for exact command syntax.
-- Do not install or recreate the `dify-agent` CLI.
+- `zhiji-agent` is already installed in this shell environment and can be used directly.
+- Use the generated `zhiji-agent ... --help` output in the config prompt for exact command syntax.
+- Do not install or recreate the `zhiji-agent` CLI.
 
 Filesystem spaces:
 
@@ -128,7 +128,7 @@ Tips:
   `PNPM_HOME=$HOME/.local/share/pnpm PATH=$HOME/.local/share/pnpm/bin:$PATH pnpm add -g <package>`.
   Installed commands land in `$PNPM_HOME/bin`; run them by full path or with the same PATH prefix.
 - For one-off Node.js CLIs, prefer `pnx <command> [args]`.
-- Do not install new packages into system or image tool paths such as `/usr/local`, `/usr`, or `/opt/dify-agent-tools`.
+- Do not install new packages into system or image tool paths such as `/usr/local`, `/usr`, or image-managed tool directories.
 - If you need MCP, install the MCP server in the shell environment and start that server when you use it.
 
 Example shell_run script:

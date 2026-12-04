@@ -126,6 +126,7 @@ class MessageBasedAppGenerator(BaseAppGenerator):
         conversation: Conversation | None = None,
         *,
         session: Session,
+        webapp_authenticated: bool | None = None,
     ) -> tuple[Conversation, Message]:
         """
         Initialize generate records
@@ -189,6 +190,7 @@ class MessageBasedAppGenerator(BaseAppGenerator):
                     from_source=from_source,
                     from_end_user_id=end_user_id,
                     from_account_id=account_id,
+                    webapp_authenticated=webapp_authenticated,
                 )
 
                 session.add(conversation)

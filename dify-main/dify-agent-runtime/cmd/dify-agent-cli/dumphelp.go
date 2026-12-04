@@ -7,7 +7,7 @@ package main
 // without executing a shell. Emitting JSON keeps the Go side free of any
 // Python formatting/encoding concerns.
 //
-// It is invoked via the hidden `dify-agent __dump-cli-help` intercept (see
+// It is invoked via the hidden `zhiji-agent __dump-cli-help` intercept (see
 // main.go) and driven by `make gen-cli-help` / `go generate`.
 
 import (
@@ -21,7 +21,7 @@ import (
 
 // dumpCLIHelp writes the help snapshot as a JSON object mapping each
 // space-joined command path (e.g. "config note push") to the verbatim
-// `dify-agent <path> --help` output. json.MarshalIndent sorts object keys, so
+// `zhiji-agent <path> --help` output. json.MarshalIndent sorts object keys, so
 // the output is deterministic for clean diffs.
 func dumpCLIHelp(w io.Writer) error {
 	paths := collectHelpPaths(newRootCommand(), nil)

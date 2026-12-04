@@ -55,7 +55,7 @@ def _append_file_downloads(text: str, files: list[DifyUserPromptDownloadConfig])
     payload = json.dumps(locators, ensure_ascii=False, separators=(",", ":"))
     return (
         f"{text}\n"
-        "User provided files: use dify-agent file download with the listed transfer_method and reference/url "
+        "User provided files: use zhiji-agent file download with the listed transfer_method and reference/url "
         "to get the files and investigate them\n"
         f"{payload}"
     )

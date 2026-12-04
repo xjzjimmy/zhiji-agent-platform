@@ -1,4 +1,4 @@
-"""Loader for the generated ``dify-agent`` CLI help snapshot."""
+"""Loader for the generated ``zhiji-agent`` CLI help snapshot."""
 
 from __future__ import annotations
 
@@ -17,12 +17,12 @@ def _help_table() -> dict[str, str]:
 
 
 def render_agent_stub_cli_help(args: tuple[str, ...]) -> str:
-    """Return the stored ``dify-agent <args> --help`` output for one command path."""
+    """Return the stored ``zhiji-agent <args> --help`` output for one command path."""
     key = " ".join(args)
     try:
         return _help_table()[key]
     except KeyError as exc:
-        raise ValueError(f"unknown dify-agent command path: {key}") from exc
+        raise ValueError(f"unknown zhiji-agent command path: {key}") from exc
 
 
 __all__ = ["render_agent_stub_cli_help"]

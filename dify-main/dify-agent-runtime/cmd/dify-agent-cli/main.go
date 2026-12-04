@@ -1,4 +1,4 @@
-// dify-agent-cli is the Go replacement for the Python dify-agent CLI.
+// zhiji-agent is the CLI installed in the agent sandbox.
 // It communicates with the Agent Stub server via HTTP to provide
 // connect, file, and config operations inside the sandbox container.
 package main
@@ -23,7 +23,7 @@ var knownRootCommands = map[string]struct{}{
 
 func main() {
 	if err := runCLI(os.Args[1:]); err != nil {
-		fmt.Fprintf(os.Stderr, "dify-agent: %v\n", err)
+		fmt.Fprintf(os.Stderr, "zhiji-agent: %v\n", err)
 		os.Exit(1)
 	}
 }
@@ -64,8 +64,8 @@ func runCLI(args []string) error {
 
 func newRootCommand() *cobra.Command {
 	root := &cobra.Command{
-		Use:           "dify-agent",
-		Short:         "Forward shell-visible dify-agent commands to the Dify Agent Stub server.",
+		Use:           "zhiji-agent",
+		Short:         "Forward shell-visible commands to the Zhiji agent platform.",
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
@@ -85,7 +85,7 @@ func newRootCommand() *cobra.Command {
 func newConnectCommand() *cobra.Command {
 	var jsonOutput bool
 	// connect is normally intercepted in runCLI; this definition exists so
-	// `dify-agent connect --help` renders framework help for the command.
+	// `zhiji-agent connect --help` renders framework help for the command.
 	cmd := &cobra.Command{
 		Use:   "connect [ARGV]...",
 		Short: "Establish one Agent Stub connection using the current environment.",
@@ -175,7 +175,7 @@ func newConfigSkillsPullCommand() *cobra.Command {
 	var jsonOutput bool
 	cmd := &cobra.Command{
 		Use:   "pull [NAME]...",
-		Short: "Pull one or all visible config skills into ./.dify_conf/skills by default.",
+		Short: "Pull one or all visible config skills into ./.zhiji_conf/skills by default.",
 		RunE: withEnv(func(env *agentcli.Environment, args []string, _ *cobra.Command) error {
 			return agentcli.RunConfigSkillsPull(env, args, to, jsonOutput)
 		}),
@@ -230,7 +230,7 @@ func newConfigFilesPullCommand() *cobra.Command {
 	var jsonOutput bool
 	cmd := &cobra.Command{
 		Use:   "pull [NAME]...",
-		Short: "Pull one or all visible config files into ./.dify_conf/files by default.",
+		Short: "Pull one or all visible config files into ./.zhiji_conf/files by default.",
 		RunE: withEnv(func(env *agentcli.Environment, args []string, _ *cobra.Command) error {
 			return agentcli.RunConfigFilesPull(env, args, to, jsonOutput)
 		}),
@@ -306,7 +306,7 @@ func newConfigPromptCommand() *cobra.Command {
 	var pullTo string
 	pull := &cobra.Command{
 		Use:   "pull",
-		Short: "Export the raw system prompt into ./.dify_conf/prompt.md by default.",
+		Short: "Export the raw system prompt into ./.zhiji_conf/prompt.md by default.",
 		Args:  cobra.NoArgs,
 		RunE: withEnv(func(env *agentcli.Environment, _ []string, _ *cobra.Command) error {
 			return agentcli.RunConfigPromptPull(env, pullTo)
@@ -318,7 +318,7 @@ func newConfigPromptCommand() *cobra.Command {
 		Use:   "push [PATH|-]",
 		Short: "Replace the build-draft prompt from a UTF-8 file or stdin; empty text clears it.",
 		Long: "Replace the build-draft system prompt from a UTF-8 file or stdin (-). " +
-			"Defaults to ./.dify_conf/prompt.md and prints the saved prompt as JSON. " +
+			"Defaults to ./.zhiji_conf/prompt.md and prints the saved prompt as JSON. " +
 			"Empty text clears the prompt. " +
 			"Only subsequent run requests built from this draft use the saved prompt; " +
 			"already-built run requests keep their prompt.",
@@ -345,7 +345,7 @@ func newConfigNoteCommand() *cobra.Command {
 	var pullTo string
 	pull := &cobra.Command{
 		Use:   "pull",
-		Short: "Export the current config note into ./.dify_conf/note.md by default.",
+		Short: "Export the current config note into ./.zhiji_conf/note.md by default.",
 		Args:  cobra.NoArgs,
 		RunE: withEnv(func(env *agentcli.Environment, _ []string, _ *cobra.Command) error {
 			return agentcli.RunConfigNotePull(env, pullTo)

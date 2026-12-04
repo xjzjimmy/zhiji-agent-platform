@@ -54,7 +54,7 @@ func newKnowledgeCommand() *cobra.Command {
 			case "space":
 				cmd.Flags().String(flag, "", "Agent Knowledge Base bound to this Agent.")
 			case "image-file-id":
-				cmd.Flags().StringArray(flag, nil, "Authorized upload UUID or local_file dify-file-ref from inputs; repeat at most four times, never a URL.")
+				cmd.Flags().StringArray(flag, nil, "Authorized upload UUID or local_file reference from inputs; repeat at most four times, never a URL.")
 			default:
 				cmd.Flags().String(flag, "", "Knowledge command "+flag+".")
 			}

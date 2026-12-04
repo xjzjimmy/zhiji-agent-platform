@@ -145,10 +145,10 @@ export function DetailSidebarFrame({
     >
       <div
         className={cn(
-          'flex min-h-0 w-14 shrink-0 flex-col overflow-hidden rounded-lg bg-components-panel-bg',
+          'platform-sidebar relative flex min-h-0 w-14 shrink-0 flex-col overflow-hidden rounded-lg border border-slate-700',
           'data-visible-expanded:z-40 data-visible-expanded:w-60',
           'data-overlay:absolute data-overlay:inset-y-1 data-overlay:inset-s-1',
-          'data-overlay:bg-components-panel-bg-blur data-overlay:shadow-[0px_12px_16px_0px_var(--color-shadow-shadow-5),0px_4px_6px_0px_var(--color-shadow-shadow-1)] data-overlay:backdrop-blur-[5px]',
+          'data-overlay:shadow-[0px_12px_16px_0px_var(--color-shadow-shadow-5),0px_4px_6px_0px_var(--color-shadow-shadow-1)]',
         )}
         data-visible-expanded={visibleExpanded || undefined}
         data-overlay={overlayExpanded || undefined}

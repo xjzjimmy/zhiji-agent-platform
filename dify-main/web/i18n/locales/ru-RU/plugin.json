@@ -146,7 +146,7 @@
   "detailPanel.toolSelector.unsupportedContent2": "Нажмите, чтобы переключить версию.",
   "detailPanel.toolSelector.unsupportedMCPTool": "В настоящее время выбранная версия плагина стратегий агента не поддерживает инструменты MCP.",
   "detailPanel.toolSelector.unsupportedTitle": "Неподдерживаемое действие",
-  "difyVersionNotCompatible": "Текущая версия Dify не совместима с этим плагином, пожалуйста, обновите до минимально необходимой версии: {{minimalDifyVersion}}",
+  "difyVersionNotCompatible": "Текущая версия Zhiji не совместима с этим плагином, пожалуйста, обновите до минимально необходимой версии: {{minimalDifyVersion}}",
   "endpointsEnabled": "{{num}} наборы включенных конечных точек",
   "error.fetchReleasesError": "Не удается получить релизы. Пожалуйста, повторите попытку позже.",
   "error.inValidGitHubUrl": "Недопустимый URL-адрес GitHub. Пожалуйста, введите действительный URL-адрес в формате: https://github.com/owner/repo",

@@ -41,30 +41,23 @@ const MainNavLayout = ({
   const showMainNav = !hideMainNavigation && !useDetailSidebar
 
   return (
-    <div
-      className={cn(
-        'flex h-0 min-h-0 min-w-0 grow overflow-hidden bg-background-body',
-        showMainNav && 'max-md:flex-col',
-      )}
-    >
+    <div className="platform-console flex h-0 min-h-0 min-w-0 grow overflow-hidden bg-background-body">
       <SkipLink>{t(($) => $['navigation.skipToMain'])}</SkipLink>
       {useDetailSidebar && !hideMainNavigation && detailSidebar}
-      {showMainNav && (
-        <>
-          <MainNavMobileBar />
-          <MainNav className="max-md:hidden" initialPlatform={initialPlatform} />
-        </>
-      )}
-      <main
-        id={MAIN_CONTENT_ID}
-        tabIndex={-1}
-        className={cn(
-          'flex min-h-0 min-w-0 grow flex-col overflow-hidden outline-hidden focus:outline-hidden focus-visible:outline-hidden',
-          pathname.startsWith('/integrations/') && 'max-md:overflow-y-auto',
-        )}
-      >
-        {children}
-      </main>
+      {showMainNav && <MainNav className="max-lg:hidden" />}
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        {showMainNav && <MainNavMobileBar initialPlatform={initialPlatform} />}
+        <main
+          id={MAIN_CONTENT_ID}
+          tabIndex={-1}
+          className={cn(
+            'flex min-h-0 min-w-0 grow flex-col overflow-hidden outline-hidden focus:outline-hidden focus-visible:outline-hidden',
+            pathname.startsWith('/integrations/') && 'max-md:overflow-y-auto',
+          )}
+        >
+          {children}
+        </main>
+      </div>
     </div>
   )
 }

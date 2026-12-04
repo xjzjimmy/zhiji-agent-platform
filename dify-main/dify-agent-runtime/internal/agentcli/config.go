@@ -13,7 +13,8 @@ import (
 )
 
 const (
-	defaultConfigBase          = ".dify_conf"
+	defaultConfigBase          = ".zhiji_conf"
+	legacyConfigBase           = ".dify_conf"
 	configPullConcurrencyLimit = 4
 )
 
@@ -539,15 +540,7 @@ func RunConfigNotePush(env *Environment, localPath string) error {
 		}
 		note = string(data)
 	} else {
-		targetPath := localPath
-		if targetPath == "" {
-			targetPath = filepath.Join(defaultConfigBase, "note.md")
-		}
-		absPath, err := filepath.Abs(targetPath)
-		if err != nil {
-			return fmt.Errorf("resolve path: %w", err)
-		}
-		data, err := os.ReadFile(absPath)
+		data, err := readConfigPushFile(localPath, "note.md")
 		if err != nil {
 			return fmt.Errorf("read file: %w", err)
 		}
@@ -618,10 +611,7 @@ func RunConfigPromptPush(env *Environment, localPath string) error {
 			return fmt.Errorf("read stdin: %w", err)
 		}
 	} else {
-		if localPath == "" {
-			localPath = filepath.Join(defaultConfigBase, "prompt.md")
-		}
-		data, err = os.ReadFile(localPath)
+		data, err = readConfigPushFile(localPath, "prompt.md")
 		if err != nil {
 			return fmt.Errorf("read file: %w", err)
 		}
@@ -642,6 +632,20 @@ func RunConfigPromptPush(env *Environment, localPath string) error {
 	}
 	fmt.Println(string(body))
 	return nil
+}
+
+func readConfigPushFile(localPath, defaultName string) ([]byte, error) {
+	if localPath != "" {
+		return os.ReadFile(localPath)
+	}
+	data, err := os.ReadFile(filepath.Join(defaultConfigBase, defaultName))
+	if errors.Is(err, os.ErrNotExist) {
+		legacyData, legacyErr := os.ReadFile(filepath.Join(legacyConfigBase, defaultName))
+		if !errors.Is(legacyErr, os.ErrNotExist) {
+			return legacyData, legacyErr
+		}
+	}
+	return data, err
 }
 
 // extractZipArchive extracts a zip file into targetDir.

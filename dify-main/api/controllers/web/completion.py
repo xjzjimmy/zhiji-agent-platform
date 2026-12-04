@@ -1,6 +1,7 @@
 import logging
 from typing import Any, Literal
 
+from flask import g
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 from werkzeug.exceptions import BadRequest, InternalServerError, NotFound
@@ -231,6 +232,9 @@ class ChatApi(WebApiResource):
 
         payload = ChatMessagePayload.model_validate(web_ns.payload or {})
         args = payload.model_dump(exclude_none=True)
+
+        if app_mode == AppMode.AGENT:
+            args["webapp_authenticated"] = g.get("webapp_authenticated")
 
         streaming = _resolve_agent_app_streaming(app_mode=app_mode, response_mode=payload.response_mode)
         args["auto_generate_name"] = False

@@ -17,7 +17,7 @@
   "details.membership": "Membership",
   "details.missing": "—",
   "details.more": "More contact actions",
-  "details.notZhijiAccount": "Not a Zhiji Account",
+  "details.notDifyAccount": "Not a Zhiji Account",
   "details.notFound": "This contact is no longer in the workspace directory.",
   "details.organizationIdentity": "Organization identity",
   "details.profile": "Contact details",

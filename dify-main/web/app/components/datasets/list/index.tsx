@@ -204,7 +204,7 @@ function KnowledgeFsList() {
           apiReferenceUrl={
             view === 'agent' ? docLink('/api-reference/guides/knowledge-base') : undefined
           }
-          className={view === 'agent' ? 'px-4 sm:px-8' : 'px-8'}
+          className="px-4 sm:px-8"
           viewSwitcher={
             <KnowledgeViewSwitcher value={view} onChange={(nextView) => void setView(nextView)} />
           }
@@ -225,7 +225,7 @@ function List() {
   if (!knowledgeFsEnabled) {
     return (
       <div className="flex min-h-0 grow flex-col bg-background-body">
-        <KnowledgeListTitleBar className="px-8" />
+        <KnowledgeListTitleBar className="px-4 sm:px-8" />
         <LegacyList />
       </div>
     )

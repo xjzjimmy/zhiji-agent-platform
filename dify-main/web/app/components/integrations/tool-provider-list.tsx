@@ -193,11 +193,11 @@ const ProviderList = ({ category, contentInset = 'default', layout }: ProviderLi
 
   const body = (
     <>
-      <div className="relative flex h-0 shrink-0 grow flex-col overflow-hidden bg-components-panel-bg">
+      <div className="relative flex h-0 shrink-0 grow flex-col overflow-hidden">
         <div
           ref={containerRef}
           aria-label={t(($) => $['menus.tools'], { ns: 'navigation' })}
-          className="flex min-h-0 grow flex-col overflow-y-auto overscroll-contain bg-components-panel-bg"
+          className="flex min-h-0 grow flex-col overflow-y-auto overscroll-contain"
           role="region"
         >
           {activeTab !== 'mcp' && (

@@ -50,9 +50,9 @@ const IntegrationSectionRenderer = ({
   const renderHeader = (toolbar?: ReactNode) => (
     <IntegrationPageHeader
       align="start"
+      icon={section === 'provider' ? 'i-ri-cpu-line' : 'i-ri-plug-2-line'}
       title={title}
       description={description}
-      descriptionClassName="system-xs-regular"
       frameClassName={compactFrameClassName}
       toolbar={toolbar}
     />
@@ -106,7 +106,6 @@ const IntegrationSectionRenderer = ({
             layout={renderScrollableLayout}
             onOpenMarketplace={onSwitchToMarketplace}
             searchText={providerSearchText}
-            stickyToolbar
             onSearchTextChange={onProviderSearchTextChange}
           />
           {renderMarketplaceInstallQuery(PluginCategoryEnum.model)}

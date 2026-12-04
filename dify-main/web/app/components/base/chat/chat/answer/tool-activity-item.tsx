@@ -1,3 +1,4 @@
+import { cn } from '@langgenius/dify-ui/cn'
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@langgenius/dify-ui/collapsible'
 import { useTranslation } from 'react-i18next'
 
@@ -28,7 +29,13 @@ export type ToolActivity = {
   error?: string | null
 }
 
-export function ToolActivityItem({ tool }: { tool: ToolActivity }) {
+export function ToolActivityItem({
+  tool,
+  sessionAppearance,
+}: {
+  tool: ToolActivity
+  sessionAppearance?: boolean
+}) {
   const { t } = useTranslation(['agentV2', 'tools', 'workflow'])
   const hasDetails = !!tool.input || !!tool.output || !!tool.error
   const hasStatusBadge =
@@ -66,9 +73,23 @@ export function ToolActivityItem({ tool }: { tool: ToolActivity }) {
           ) : tool.status === 'interrupted' ? (
             <span className="i-ri-stop-circle-line size-3.5" aria-hidden />
           ) : tool.kind === 'shell' ? (
-            <span className="i-ri-terminal-box-line size-3.5" aria-hidden />
+            <span
+              className={cn(
+                'size-3.5',
+                sessionAppearance
+                  ? 'i-custom-vender-lucide-square-terminal'
+                  : 'i-ri-terminal-box-line',
+              )}
+              aria-hidden
+            />
           ) : (
-            <span className="i-ri-hammer-line size-3.5" aria-hidden />
+            <span
+              className={cn(
+                'size-3.5',
+                sessionAppearance ? 'i-custom-vender-lucide-wrench' : 'i-ri-hammer-line',
+              )}
+              aria-hidden
+            />
           )}
         </span>
         <span className="min-w-0 wrap-break-word text-text-secondary">{label}</span>
@@ -83,7 +104,10 @@ export function ToolActivityItem({ tool }: { tool: ToolActivity }) {
       </span>
       {hasDetails && (
         <span
-          className="i-ri-arrow-right-s-line size-4 shrink-0 text-text-tertiary transition-transform duration-100 ease-out group-data-panel-open/tool:rotate-90 motion-reduce:transition-none"
+          className={cn(
+            'size-4 shrink-0 text-text-tertiary transition-transform duration-100 ease-out group-data-panel-open/tool:rotate-90 motion-reduce:transition-none',
+            sessionAppearance ? 'i-custom-vender-lucide-chevron-right' : 'i-ri-arrow-right-s-line',
+          )}
           aria-hidden
         />
       )}
@@ -94,7 +118,13 @@ export function ToolActivityItem({ tool }: { tool: ToolActivity }) {
     <div className="flex w-full max-w-full min-w-0 flex-col items-start">
       {hasDetails ? (
         <Collapsible className="w-full max-w-full items-start">
-          <CollapsibleTrigger className="group/tool flex h-6 min-h-0 max-w-full touch-manipulation items-center justify-start gap-0 rounded-md p-1 text-start system-xs-medium text-text-tertiary select-none hover:bg-state-base-hover hover:text-text-primary focus-visible:bg-state-base-hover data-panel-open:text-text-primary">
+          <CollapsibleTrigger
+            className={cn(
+              'group/tool flex h-6 min-h-0 max-w-full touch-manipulation items-center justify-start gap-0 rounded-md p-1 text-start system-xs-medium text-text-tertiary select-none hover:bg-state-base-hover hover:text-text-primary focus-visible:bg-state-base-hover data-panel-open:text-text-primary',
+              sessionAppearance &&
+                'h-7 w-full gap-1 border border-components-panel-border bg-background-default-subtle px-2',
+            )}
+          >
             {content}
           </CollapsibleTrigger>
           <CollapsiblePanel className="w-full max-w-full">

@@ -596,10 +596,14 @@ services:
   # `local_sandbox_proxy_network` (so its egress is forced through
   # agent_ssrf_proxy).
   # All non-agent_backend/localhost traffic goes through the Squid forward proxy
-  # on port 3128, which only allows agent_backend /agent-stub/ and the Dify API
+  # on port 3128, which only allows agent_backend /agent-stub/ and the platform API
   # /files/* endpoints (see ssrf_proxy/squid-agent.conf.template).
   local_sandbox:
-    image: langgenius/dify-agent-local-sandbox:1.20.0
+    image: zhiji-agent-local-sandbox:local
+    pull_policy: never
+    build:
+      context: ../dify-agent-runtime
+      dockerfile: docker/Dockerfile
     command: ["shellctl", "serve", "--listen", "0.0.0.0:5004", "--require-auth-token"]
     restart: always
     env_file:
@@ -753,9 +757,13 @@ services:
       CELERY_WORKER_QUEUES: knowledge_fs_dispatch
       CELERY_WORKER_CONCURRENCY: ${KNOWLEDGE_FS_DISPATCH_WORKER_CONCURRENCY:-1}
 
-  # Dify Agent backend service.
+  # 智己 Agent backend service.
   agent_backend:
-    image: langgenius/dify-agent-backend:1.20.0
+    image: zhiji-agent-backend:local
+    pull_policy: never
+    build:
+      context: ..
+      dockerfile: dify-agent/Dockerfile
     restart: always
     env_file:
       - path: ./envs/security.env

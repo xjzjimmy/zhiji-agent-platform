@@ -570,6 +570,15 @@ export type SandboxReadResponse = {
   truncated: boolean
 }
 
+export type AgentSessionListResponse = {
+  can_start: boolean
+  data: Array<AgentSessionItemResponse>
+  has_more: boolean
+  limit: number
+  page: number
+  total: number
+}
+
 export type AgentStatisticSummaryEnvelopeResponse = {
   charts: AgentStatisticChartsResponse
   source: string
@@ -770,6 +779,346 @@ export type AgentConfigSnapshotRestoreResponse = {
   draft_config_id?: string | null
   restored_version_id?: string | null
   result: 'success'
+}
+
+export type ChatMessageExplorePayload = {
+  conversation_id?: string | null
+  files?: Array<{
+    [key: string]: unknown
+  }> | null
+  inputs: {
+    [key: string]: unknown
+  }
+  parent_message_id?: string | null
+  query: string
+  retriever_from?: string
+}
+
+export type Parameters = {
+  annotation_reply: {
+    enabled?: boolean
+  }
+  file_upload: {
+    allowed_file_extensions?: Array<string>
+    allowed_file_types?: Array<'audio' | 'custom' | 'document' | 'image' | 'video'>
+    allowed_file_upload_methods?: Array<'local_file' | 'remote_url'>
+    enabled?: boolean
+    image?: {
+      detail?: string
+      enabled?: boolean
+      number_limits?: number
+      transfer_methods?: Array<string>
+    }
+    number_limits?: number
+  }
+  more_like_this: {
+    enabled?: boolean
+  }
+  opening_statement?: string | null
+  retriever_resource: {
+    enabled?: boolean
+  }
+  sensitive_word_avoidance: {
+    enabled?: boolean
+  }
+  show_thoughts?: {
+    enabled?: boolean
+  }
+  speech_to_text: {
+    enabled?: boolean
+  }
+  suggested_questions: Array<string>
+  suggested_questions_after_answer: {
+    enabled?: boolean
+  }
+  system_parameters: SystemParameters
+  text_to_speech: {
+    autoPlay?: string
+    enabled?: boolean
+    language?: string
+    voice?: string
+  }
+  user_input_form: Array<
+    | {
+        'text-input': {
+          allowed_file_extensions?: Array<string> | null
+          allowed_file_types?: Array<string> | null
+          allowed_file_upload_methods?: Array<string> | null
+          config?: {
+            [key: string]: unknown
+          }
+          default?: unknown
+          description?: string
+          hide?: boolean
+          json_schema?: {
+            [key: string]: unknown
+          } | null
+          label: string
+          max_length?: number | null
+          options?: Array<string>
+          required?: boolean
+          type?:
+            | 'checkbox'
+            | 'external_data_tool'
+            | 'file'
+            | 'file-list'
+            | 'json_object'
+            | 'number'
+            | 'paragraph'
+            | 'select'
+            | 'text-input'
+          variable: string
+        }
+      }
+    | {
+        select: {
+          allowed_file_extensions?: Array<string> | null
+          allowed_file_types?: Array<string> | null
+          allowed_file_upload_methods?: Array<string> | null
+          config?: {
+            [key: string]: unknown
+          }
+          default?: unknown
+          description?: string
+          hide?: boolean
+          json_schema?: {
+            [key: string]: unknown
+          } | null
+          label: string
+          max_length?: number | null
+          options?: Array<string>
+          required?: boolean
+          type?:
+            | 'checkbox'
+            | 'external_data_tool'
+            | 'file'
+            | 'file-list'
+            | 'json_object'
+            | 'number'
+            | 'paragraph'
+            | 'select'
+            | 'text-input'
+          variable: string
+        }
+      }
+    | {
+        paragraph: {
+          allowed_file_extensions?: Array<string> | null
+          allowed_file_types?: Array<string> | null
+          allowed_file_upload_methods?: Array<string> | null
+          config?: {
+            [key: string]: unknown
+          }
+          default?: unknown
+          description?: string
+          hide?: boolean
+          json_schema?: {
+            [key: string]: unknown
+          } | null
+          label: string
+          max_length?: number | null
+          options?: Array<string>
+          required?: boolean
+          type?:
+            | 'checkbox'
+            | 'external_data_tool'
+            | 'file'
+            | 'file-list'
+            | 'json_object'
+            | 'number'
+            | 'paragraph'
+            | 'select'
+            | 'text-input'
+          variable: string
+        }
+      }
+    | {
+        number: {
+          allowed_file_extensions?: Array<string> | null
+          allowed_file_types?: Array<string> | null
+          allowed_file_upload_methods?: Array<string> | null
+          config?: {
+            [key: string]: unknown
+          }
+          default?: unknown
+          description?: string
+          hide?: boolean
+          json_schema?: {
+            [key: string]: unknown
+          } | null
+          label: string
+          max_length?: number | null
+          options?: Array<string>
+          required?: boolean
+          type?:
+            | 'checkbox'
+            | 'external_data_tool'
+            | 'file'
+            | 'file-list'
+            | 'json_object'
+            | 'number'
+            | 'paragraph'
+            | 'select'
+            | 'text-input'
+          variable: string
+        }
+      }
+    | {
+        external_data_tool: {
+          allowed_file_extensions?: Array<string> | null
+          allowed_file_types?: Array<string> | null
+          allowed_file_upload_methods?: Array<string> | null
+          config?: {
+            [key: string]: unknown
+          }
+          default?: unknown
+          description?: string
+          hide?: boolean
+          json_schema?: {
+            [key: string]: unknown
+          } | null
+          label: string
+          max_length?: number | null
+          options?: Array<string>
+          required?: boolean
+          type?:
+            | 'checkbox'
+            | 'external_data_tool'
+            | 'file'
+            | 'file-list'
+            | 'json_object'
+            | 'number'
+            | 'paragraph'
+            | 'select'
+            | 'text-input'
+          variable: string
+        }
+      }
+    | {
+        file: {
+          allowed_file_extensions?: Array<string> | null
+          allowed_file_types?: Array<string> | null
+          allowed_file_upload_methods?: Array<string> | null
+          config?: {
+            [key: string]: unknown
+          }
+          default?: unknown
+          description?: string
+          hide?: boolean
+          json_schema?: {
+            [key: string]: unknown
+          } | null
+          label: string
+          max_length?: number | null
+          options?: Array<string>
+          required?: boolean
+          type?:
+            | 'checkbox'
+            | 'external_data_tool'
+            | 'file'
+            | 'file-list'
+            | 'json_object'
+            | 'number'
+            | 'paragraph'
+            | 'select'
+            | 'text-input'
+          variable: string
+        }
+      }
+    | {
+        'file-list': {
+          allowed_file_extensions?: Array<string> | null
+          allowed_file_types?: Array<string> | null
+          allowed_file_upload_methods?: Array<string> | null
+          config?: {
+            [key: string]: unknown
+          }
+          default?: unknown
+          description?: string
+          hide?: boolean
+          json_schema?: {
+            [key: string]: unknown
+          } | null
+          label: string
+          max_length?: number | null
+          options?: Array<string>
+          required?: boolean
+          type?:
+            | 'checkbox'
+            | 'external_data_tool'
+            | 'file'
+            | 'file-list'
+            | 'json_object'
+            | 'number'
+            | 'paragraph'
+            | 'select'
+            | 'text-input'
+          variable: string
+        }
+      }
+    | {
+        checkbox: {
+          allowed_file_extensions?: Array<string> | null
+          allowed_file_types?: Array<string> | null
+          allowed_file_upload_methods?: Array<string> | null
+          config?: {
+            [key: string]: unknown
+          }
+          default?: unknown
+          description?: string
+          hide?: boolean
+          json_schema?: {
+            [key: string]: unknown
+          } | null
+          label: string
+          max_length?: number | null
+          options?: Array<string>
+          required?: boolean
+          type?:
+            | 'checkbox'
+            | 'external_data_tool'
+            | 'file'
+            | 'file-list'
+            | 'json_object'
+            | 'number'
+            | 'paragraph'
+            | 'select'
+            | 'text-input'
+          variable: string
+        }
+      }
+    | {
+        json_object: {
+          allowed_file_extensions?: Array<string> | null
+          allowed_file_types?: Array<string> | null
+          allowed_file_upload_methods?: Array<string> | null
+          config?: {
+            [key: string]: unknown
+          }
+          default?: unknown
+          description?: string
+          hide?: boolean
+          json_schema?: {
+            [key: string]: unknown
+          } | null
+          label: string
+          max_length?: number | null
+          options?: Array<string>
+          required?: boolean
+          type?:
+            | 'checkbox'
+            | 'external_data_tool'
+            | 'file'
+            | 'file-list'
+            | 'json_object'
+            | 'number'
+            | 'paragraph'
+            | 'select'
+            | 'text-input'
+          variable: string
+        }
+      }
+  >
 }
 
 export type AgentAppPartial = {
@@ -1324,6 +1673,16 @@ export type SandboxFileEntryResponse = {
   type: 'dir' | 'file' | 'other' | 'symlink'
 }
 
+export type AgentSessionItemResponse = {
+  can_resume: boolean
+  conversation_id: string
+  created_at: number
+  identity: AgentSessionIdentity
+  source: AgentSessionSource
+  title: string
+  updated_at: number
+}
+
 export type AgentStatisticChartsResponse = {
   average_response_time?: Array<AgentAverageResponseTimeStatisticResponse>
   average_session_interactions?: Array<AgentAverageSessionInteractionStatisticResponse>
@@ -1376,6 +1735,14 @@ export type AgentConfigRevisionResponse = {
   revision: number
   summary?: string | null
   version_note?: string | null
+}
+
+export type SystemParameters = {
+  audio_file_size_limit: number
+  file_size_limit: number
+  image_file_size_limit: number
+  video_file_size_limit: number
+  workflow_file_upload_limit: number
 }
 
 export type ModelConfigPartial = {
@@ -1867,6 +2234,10 @@ export type KnowledgeFsCitation = {
   space_name: string
   start_offset?: number | null
 }
+
+export type AgentSessionIdentity = 'authenticated' | 'guest' | 'self' | 'unknown'
+
+export type AgentSessionSource = 'webapp' | 'workbench'
 
 export type AgentAverageResponseTimeStatisticResponse = {
   date: string
@@ -4153,6 +4524,64 @@ export type GetAgentByAgentIdSandboxFilesReadResponses = {
 export type GetAgentByAgentIdSandboxFilesReadResponse =
   GetAgentByAgentIdSandboxFilesReadResponses[keyof GetAgentByAgentIdSandboxFilesReadResponses]
 
+export type GetAgentByAgentIdSessionsData = {
+  body?: never
+  path: {
+    agent_id: string
+  }
+  query?: {
+    identity?: 'authenticated' | 'guest' | 'self' | 'unknown'
+    keyword?: string
+    limit?: number
+    page?: number
+    source?: 'webapp' | 'workbench'
+  }
+  url: '/agent/{agent_id}/sessions'
+}
+
+export type GetAgentByAgentIdSessionsErrors = {
+  404: AgentNotFoundError | ErrorResponse
+  default: ErrorResponse
+}
+
+export type GetAgentByAgentIdSessionsError =
+  GetAgentByAgentIdSessionsErrors[keyof GetAgentByAgentIdSessionsErrors]
+
+export type GetAgentByAgentIdSessionsResponses = {
+  200: AgentSessionListResponse
+}
+
+export type GetAgentByAgentIdSessionsResponse =
+  GetAgentByAgentIdSessionsResponses[keyof GetAgentByAgentIdSessionsResponses]
+
+export type GetAgentByAgentIdSessionsByConversationIdMessagesData = {
+  body?: never
+  path: {
+    agent_id: string
+    conversation_id: string
+  }
+  query?: {
+    limit?: number
+    page?: number
+  }
+  url: '/agent/{agent_id}/sessions/{conversation_id}/messages'
+}
+
+export type GetAgentByAgentIdSessionsByConversationIdMessagesErrors = {
+  404: AgentNotFoundError | ErrorResponse
+  default: ErrorResponse
+}
+
+export type GetAgentByAgentIdSessionsByConversationIdMessagesError =
+  GetAgentByAgentIdSessionsByConversationIdMessagesErrors[keyof GetAgentByAgentIdSessionsByConversationIdMessagesErrors]
+
+export type GetAgentByAgentIdSessionsByConversationIdMessagesResponses = {
+  200: AgentLogMessageListResponse
+}
+
+export type GetAgentByAgentIdSessionsByConversationIdMessagesResponse =
+  GetAgentByAgentIdSessionsByConversationIdMessagesResponses[keyof GetAgentByAgentIdSessionsByConversationIdMessagesResponses]
+
 export type GetAgentByAgentIdStatisticsSummaryData = {
   body?: never
   path: {
@@ -4582,3 +5011,102 @@ export type PostAgentByAgentIdVersionsByVersionIdRestoreResponses = {
 
 export type PostAgentByAgentIdVersionsByVersionIdRestoreResponse =
   PostAgentByAgentIdVersionsByVersionIdRestoreResponses[keyof PostAgentByAgentIdVersionsByVersionIdRestoreResponses]
+
+export type PostAgentByAgentIdWorkbenchChatMessagesData = {
+  body: ChatMessageExplorePayload
+  path: {
+    agent_id: string
+  }
+  query?: never
+  url: '/agent/{agent_id}/workbench/chat-messages'
+}
+
+export type PostAgentByAgentIdWorkbenchChatMessagesErrors = {
+  default: ErrorResponse
+}
+
+export type PostAgentByAgentIdWorkbenchChatMessagesError =
+  PostAgentByAgentIdWorkbenchChatMessagesErrors[keyof PostAgentByAgentIdWorkbenchChatMessagesErrors]
+
+export type PostAgentByAgentIdWorkbenchChatMessagesResponses = {
+  200: {
+    [key: string]: unknown
+  }
+}
+
+export type PostAgentByAgentIdWorkbenchChatMessagesResponse =
+  PostAgentByAgentIdWorkbenchChatMessagesResponses[keyof PostAgentByAgentIdWorkbenchChatMessagesResponses]
+
+export type PostAgentByAgentIdWorkbenchChatMessagesByTaskIdStopData = {
+  body?: never
+  path: {
+    agent_id: string
+    task_id: string
+  }
+  query?: never
+  url: '/agent/{agent_id}/workbench/chat-messages/{task_id}/stop'
+}
+
+export type PostAgentByAgentIdWorkbenchChatMessagesByTaskIdStopErrors = {
+  default: ErrorResponse
+}
+
+export type PostAgentByAgentIdWorkbenchChatMessagesByTaskIdStopError =
+  PostAgentByAgentIdWorkbenchChatMessagesByTaskIdStopErrors[keyof PostAgentByAgentIdWorkbenchChatMessagesByTaskIdStopErrors]
+
+export type PostAgentByAgentIdWorkbenchChatMessagesByTaskIdStopResponses = {
+  200: SimpleResultResponse
+}
+
+export type PostAgentByAgentIdWorkbenchChatMessagesByTaskIdStopResponse =
+  PostAgentByAgentIdWorkbenchChatMessagesByTaskIdStopResponses[keyof PostAgentByAgentIdWorkbenchChatMessagesByTaskIdStopResponses]
+
+export type GetAgentByAgentIdWorkbenchMessagesData = {
+  body?: never
+  path: {
+    agent_id: string
+  }
+  query: {
+    conversation_id: string
+    first_id?: string
+    limit?: number
+  }
+  url: '/agent/{agent_id}/workbench/messages'
+}
+
+export type GetAgentByAgentIdWorkbenchMessagesErrors = {
+  default: ErrorResponse
+}
+
+export type GetAgentByAgentIdWorkbenchMessagesError =
+  GetAgentByAgentIdWorkbenchMessagesErrors[keyof GetAgentByAgentIdWorkbenchMessagesErrors]
+
+export type GetAgentByAgentIdWorkbenchMessagesResponses = {
+  200: MessageInfiniteScrollPaginationResponse
+}
+
+export type GetAgentByAgentIdWorkbenchMessagesResponse =
+  GetAgentByAgentIdWorkbenchMessagesResponses[keyof GetAgentByAgentIdWorkbenchMessagesResponses]
+
+export type GetAgentByAgentIdWorkbenchParametersData = {
+  body?: never
+  path: {
+    agent_id: string
+  }
+  query?: never
+  url: '/agent/{agent_id}/workbench/parameters'
+}
+
+export type GetAgentByAgentIdWorkbenchParametersErrors = {
+  default: ErrorResponse
+}
+
+export type GetAgentByAgentIdWorkbenchParametersError =
+  GetAgentByAgentIdWorkbenchParametersErrors[keyof GetAgentByAgentIdWorkbenchParametersErrors]
+
+export type GetAgentByAgentIdWorkbenchParametersResponses = {
+  200: Parameters
+}
+
+export type GetAgentByAgentIdWorkbenchParametersResponse =
+  GetAgentByAgentIdWorkbenchParametersResponses[keyof GetAgentByAgentIdWorkbenchParametersResponses]

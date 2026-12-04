@@ -3,11 +3,13 @@ import type { FC } from 'react'
 import type { ModelProvider } from '../declarations'
 import type { ModelProviderPluginSummary } from '../index'
 import type { ModelProviderQuotaGetPaid } from '../utils'
+import { Button } from '@langgenius/dify-ui/button'
 import { cn } from '@langgenius/dify-ui/cn'
 import { useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
 import { useAtomValue } from 'jotai'
 import { memo, useCallback, useLayoutEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
+import { SkeletonContainer, SkeletonRectangle, SkeletonRow } from '@/app/components/base/skeleton'
 import { PluginCategoryEnum } from '@/app/components/plugins/types'
 import { workspacePermissionKeysAtom } from '@/context/permission-state'
 import { systemFeaturesQueryOptions } from '@/features/system-features/client'
@@ -30,12 +32,15 @@ import CredentialPanel from './credential-panel'
 import LazyCustomModelActions from './lazy-custom-model-actions'
 import ModelList from './model-list'
 import ProviderCardActions from './provider-card-actions'
+import RequestedProviderConfiguration from './requested-provider-configuration'
 
 type ProviderAddedCardProps = {
-  layout?: 'list' | 'grid'
+  layout?: 'list' | 'grid' | 'detail'
   notConfigured?: boolean
   provider: ModelProviderSummaryResponse | ModelProvider
   pluginSummary?: ModelProviderPluginSummary
+  configureRequest?: number
+  onConfigureRequestHandled?: (request: number) => void
 }
 
 const ProviderAddedCard: FC<ProviderAddedCardProps> = ({
@@ -43,8 +48,10 @@ const ProviderAddedCard: FC<ProviderAddedCardProps> = ({
   notConfigured,
   provider,
   pluginSummary,
+  configureRequest,
+  onConfigureRequestHandled,
 }) => {
-  const { t } = useTranslation(['modelProvider'])
+  const { t } = useTranslation(['common', 'modelProvider'])
   const {
     data: { deploymentEdition, rbacEnabled },
   } = useSuspenseQuery({
@@ -75,12 +82,13 @@ const ProviderAddedCard: FC<ProviderAddedCardProps> = ({
   const {
     data: modelList = [],
     isFetching: loading,
+    isError: hasModelListError,
     isSuccess: hasFetchedModelList,
     refetch: refetchModelList,
   } = useQuery(
     consoleQuery.workspaces.current.modelProviders.byProvider.models.get.queryOptions({
       input: { params: { provider: currentProviderName } },
-      enabled: expanded && canSetPluginPreferences,
+      enabled: layout === 'detail' || (expanded && canSetPluginPreferences),
       refetchOnWindowFocus: false,
       select: normalizeModelProviderModelsResponse,
     }),
@@ -153,6 +161,77 @@ const ProviderAddedCard: FC<ProviderAddedCardProps> = ({
   const providerLabel = renderI18nObject(provider.label, language)
   const description = renderI18nObject(provider.description || provider.label, language)
   const organization = currentProviderName.split('/')[0]
+
+  if (layout === 'detail') {
+    return (
+      <div className="min-w-0 rounded-xl border border-divider-regular bg-components-panel-bg">
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-divider-subtle p-4">
+          <div className="flex min-w-0 flex-col gap-2">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <h2 className="text-lg font-semibold break-words text-text-primary">
+                {providerLabel}
+              </h2>
+              {pluginSummary && (
+                <ProviderCardActions
+                  summary={pluginSummary}
+                  providerLabel={providerLabel}
+                  onUpdate={refreshPluginData}
+                />
+              )}
+            </div>
+            {provider.description && description !== providerLabel && (
+              <p className="system-sm-regular text-text-tertiary">{description}</p>
+            )}
+            {!provider.description && notConfigured && (
+              <p className="system-sm-regular text-text-tertiary">
+                {t(($) => $['modelProvider.configureTip'], { ns: 'modelProvider' })}
+              </p>
+            )}
+          </div>
+          {showCredential && <CredentialPanel provider={provider} />}
+        </div>
+        <div className="p-4">
+          {hasModelListError ? (
+            <div className="flex flex-wrap items-center gap-3" role="alert">
+              <span className="system-sm-regular text-text-secondary">
+                {t(($) => $['api.actionFailed'], { ns: 'common' })}
+              </span>
+              <Button size="small" variant="secondary" onClick={() => void refetchModelList()}>
+                {t(($) => $['operation.retry'], { ns: 'common' })}
+              </Button>
+            </div>
+          ) : hasFetchedModelList ? (
+            <ModelList provider={provider} models={modelList} onChange={refreshModelList} />
+          ) : (
+            <SkeletonContainer
+              className="gap-3"
+              role="status"
+              aria-label={t(($) => $.loading, { ns: 'common' })}
+            >
+              <SkeletonRow>
+                <SkeletonRectangle className="h-7 w-40" />
+              </SkeletonRow>
+              <SkeletonRow>
+                <SkeletonRectangle className="h-8 w-full" />
+              </SkeletonRow>
+              <SkeletonRow>
+                <SkeletonRectangle className="h-8 w-full" />
+              </SkeletonRow>
+            </SkeletonContainer>
+          )}
+        </div>
+        {configureRequest !== undefined && (
+          <RequestedProviderConfiguration
+            provider={provider.provider}
+            configureRequest={configureRequest}
+            showProviderCredentials={showCredential && canCreateCredential}
+            showCustomModelActions={showCustomModelActions && canCreateCredential}
+            onConfigureRequestHandled={onConfigureRequestHandled}
+          />
+        )}
+      </div>
+    )
+  }
 
   if (layout === 'grid') {
     return (

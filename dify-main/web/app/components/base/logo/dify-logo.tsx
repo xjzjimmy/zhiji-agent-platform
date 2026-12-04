@@ -2,6 +2,7 @@ import type { VariantProps } from 'class-variance-authority'
 import type { ComponentProps } from 'react'
 import { cn } from '@langgenius/dify-ui/cn'
 import { cva } from 'class-variance-authority'
+import { getApplicationTitle } from '@/utils/document-title'
 import { basePath } from '@/utils/var'
 
 const difyLogoVariants = cva('block object-contain dark:brightness-0 dark:invert', {
@@ -22,10 +23,15 @@ export type DifyLogoProps = Omit<
   'alt' | 'height' | 'size' | 'src' | 'width'
 > &
   VariantProps<typeof difyLogoVariants> & {
-    alt: string
+    alt?: string
   }
 
-export function DifyLogo({ alt, className, size, ...props }: DifyLogoProps) {
+export function DifyLogo({
+  alt = getApplicationTitle(),
+  className,
+  size,
+  ...props
+}: DifyLogoProps) {
   const classes = cn(difyLogoVariants({ size, className }))
 
   return (

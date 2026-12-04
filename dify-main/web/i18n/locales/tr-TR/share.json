@@ -1,6 +1,6 @@
 {
   "appNotAccessible.description": "Yardıma ihtiyacınız varsa uygulama yöneticisiyle iletişime geçin.",
-  "appNotAccessible.documentTitle": "Uygulamaya erişilemiyor · Dify",
+  "appNotAccessible.documentTitle": "Uygulamaya erişilemiyor · Zhiji",
   "appNotAccessible.ipAddress": "IP adresiniz <ip>{{ip}}</ip>.",
   "appNotAccessible.title": "Bu uygulama mevcut değil veya ağınızdan erişilemiyor.",
   "chat.chatFormTip": "Sohbet başladıktan sonra sohbet ayarları değiştirilemez.",

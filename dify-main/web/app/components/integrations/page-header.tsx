@@ -6,6 +6,7 @@ type IntegrationPageHeaderProps = {
   description?: ReactNode
   descriptionClassName?: string
   frameClassName: string
+  icon?: string
   title?: ReactNode
   toolbar?: ReactNode
 }
@@ -15,6 +16,7 @@ export function IntegrationPageHeader({
   description,
   descriptionClassName,
   frameClassName,
+  icon,
   title,
   toolbar,
 }: IntegrationPageHeaderProps) {
@@ -32,22 +34,31 @@ export function IntegrationPageHeader({
         className={cn(
           'flex min-w-0 flex-1',
           showToolbar ? 'flex-col gap-3' : 'justify-between',
-          align === 'start' ? 'items-start pt-3 pb-2' : 'items-center py-2',
+          align === 'start' ? 'items-start pt-4 pb-3 sm:pt-6' : 'items-center py-2',
           frameClassName,
         )}
       >
-        <div className="flex w-full min-w-0 flex-col gap-0.5">
-          <h1 className="title-2xl-semi-bold text-text-primary">{title}</h1>
-          {showDescription && (
-            <div
-              className={cn(
-                descriptionClassName ?? 'system-sm-regular',
-                'max-w-full min-w-0 text-text-tertiary',
-              )}
-            >
-              {description}
-            </div>
+        <div className="flex w-full min-w-0 items-center gap-3">
+          {icon && (
+            <span aria-hidden className="platform-page-icon">
+              <span className={cn('size-5', icon)} />
+            </span>
           )}
+          <div className="min-w-0">
+            <h1 className="text-2xl font-semibold tracking-tight text-text-primary sm:text-[26px]">
+              {title}
+            </h1>
+            {showDescription && (
+              <div
+                className={cn(
+                  descriptionClassName ?? 'system-sm-regular',
+                  'mt-1 max-w-full min-w-0 text-text-tertiary',
+                )}
+              >
+                {description}
+              </div>
+            )}
+          </div>
         </div>
         {showToolbar && (
           <div className="flex w-full min-w-0 items-center justify-between">{toolbar}</div>

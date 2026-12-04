@@ -1,5 +1,7 @@
 import { buttonVariants } from '@langgenius/dify-ui/button'
 import { cn } from '@langgenius/dify-ui/cn'
+import { useTranslation } from 'react-i18next'
+import { getApplicationTitle } from '@/utils/document-title'
 import PoweredByBrand from './powered-by-brand'
 
 type ChatPreviewCardProps = {
@@ -15,6 +17,8 @@ const ChatPreviewCard = ({
   webappLogo,
   imgKey,
 }: ChatPreviewCardProps) => {
+  const { t } = useTranslation(['common'])
+
   return (
     <div className="flex h-80 grow basis-1/2 overflow-hidden rounded-2xl border-[0.5px] border-components-panel-border-subtle bg-background-default-burn">
       <div className="flex h-full w-58 shrink-0 flex-col p-1 pe-0">
@@ -79,7 +83,7 @@ const ChatPreviewCard = ({
             </div>
           </div>
           <div className="flex h-13 w-144.5 items-center rounded-xl border border-components-chat-input-border bg-components-panel-bg-blur ps-3.5 body-lg-regular text-text-placeholder shadow-md backdrop-blur-xs">
-            Talk to Dify
+            {t(($) => $['chat.inputPlaceholder'], { botName: getApplicationTitle() })}
           </div>
         </div>
       </div>

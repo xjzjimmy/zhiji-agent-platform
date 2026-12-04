@@ -44,17 +44,17 @@ export function KnowledgeSpaceCard({
     <li
       ref={itemRef}
       className={cn(
-        "group relative isolate h-41.5 overflow-hidden rounded-xl bg-components-card-bg text-start transition-[background-color,box-shadow] after:pointer-events-none after:absolute after:inset-0 after:z-1 after:rounded-xl after:content-[''] focus-within:bg-components-card-bg-alt focus-within:[--color-tag-selector-mask-bg:var(--color-tag-selector-mask-hover-bg)] hover:bg-components-card-bg-alt hover:shadow-md hover:[--color-tag-selector-mask-bg:var(--color-tag-selector-mask-hover-bg)] has-data-popup-open:bg-components-card-bg-alt has-data-popup-open:[--color-tag-selector-mask-bg:var(--color-tag-selector-mask-hover-bg)] has-[>a:focus-visible]:after:inset-ring-2 has-[>a:focus-visible]:after:inset-ring-state-accent-solid motion-reduce:transition-none [@media(hover:none)]:bg-components-card-bg-alt [@media(hover:none)]:[--color-tag-selector-mask-bg:var(--color-tag-selector-mask-hover-bg)]",
+        "group relative isolate h-41.5 overflow-hidden rounded-2xl bg-components-card-bg text-start transition-[background-color,box-shadow] after:pointer-events-none after:absolute after:inset-0 after:z-1 after:rounded-2xl after:content-[''] focus-within:bg-components-card-bg-alt focus-within:[--color-tag-selector-mask-bg:var(--color-tag-selector-mask-hover-bg)] hover:bg-components-card-bg-alt hover:shadow-md hover:[--color-tag-selector-mask-bg:var(--color-tag-selector-mask-hover-bg)] has-data-popup-open:bg-components-card-bg-alt has-data-popup-open:[--color-tag-selector-mask-bg:var(--color-tag-selector-mask-hover-bg)] has-[>a:focus-visible]:after:inset-ring-2 has-[>a:focus-visible]:after:inset-ring-state-accent-solid motion-reduce:transition-none [@media(hover:none)]:bg-components-card-bg-alt [@media(hover:none)]:[--color-tag-selector-mask-bg:var(--color-tag-selector-mask-hover-bg)]",
         highlighted
           ? 'border-2 border-state-accent-solid shadow-[0_0_12px_4px_rgba(21,94,239,0.18)]'
-          : 'border-[0.5px] border-components-card-border shadow-xs',
+          : 'border border-components-card-border shadow-xs',
       )}
     >
       <Link
         href={newKnowledgeOverviewPath(knowledgeSpace.control_space_id)}
         aria-labelledby={nameId}
         aria-describedby={`${descriptionId} ${linkedAppsDescriptionId}`}
-        className="flex h-full touch-manipulation flex-col rounded-xl outline-hidden"
+        className="flex h-full touch-manipulation flex-col rounded-2xl outline-hidden"
       >
         <div className="flex w-full items-center gap-3 px-4 pt-4 pb-1.5">
           <div title={iconName} className="shrink-0">

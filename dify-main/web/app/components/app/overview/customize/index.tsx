@@ -150,7 +150,7 @@ export function CustomizeDialog({
                   NEXT_PUBLIC_APP_ID=
                   {`'${appId}'`} <br />
                   NEXT_PUBLIC_APP_KEY=
-                  {"'<Web API Key From Dify>'"} <br />
+                  {"'<Web API Key>'"} <br />
                   NEXT_PUBLIC_API_URL=
                   {`'${api_base_url}'`}
                 </pre>

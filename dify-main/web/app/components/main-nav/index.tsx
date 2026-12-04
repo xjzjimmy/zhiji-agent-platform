@@ -1,99 +1,92 @@
-"use client";
+'use client'
 
-import type { ReactNode } from "react";
-import type { MainNavItem, MainNavProps } from "./types";
-import { cn } from "@langgenius/dify-ui/cn";
-import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
-import { useAtomValue } from "jotai";
-import {
-  Collapsible,
-  CollapsiblePanel,
-  CollapsibleTrigger,
-} from "@langgenius/dify-ui/collapsible";
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
-import { useTranslation } from "react-i18next";
-import { useStudioListHref } from "@/app/components/apps/list-navigation-state";
-import EnvNav from "@/app/components/header/env-nav";
-import StepByStepTourMount from "@/app/components/step-by-step-tour/mount";
+import type { ReactNode } from 'react'
+import type { MainNavItem, MainNavProps } from './types'
+import { cn } from '@langgenius/dify-ui/cn'
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@langgenius/dify-ui/collapsible'
+import { useQuery, useSuspenseQuery } from '@tanstack/react-query'
+import { useAtomValue } from 'jotai'
+import { lazy, Suspense, useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import EnvNav from '@/app/components/header/env-nav'
+import StepByStepTourMount from '@/app/components/step-by-step-tour/mount'
 import {
   isCurrentWorkspaceDatasetOperatorAtom,
   isCurrentWorkspaceManagerAtom,
-} from "@/context/workspace-state";
-import { userProfileQueryOptions } from "@/features/account-profile/client";
-import { isAgentV2Enabled } from "@/features/agent-v2/feature-flag";
-import { isContactsManagementEnabled } from "@/features/contacts/management/feature-flag";
-import { useMarketplace } from "@/features/marketplace/client";
-import { useCanViewSkills } from "@/features/skills/permissions";
-import { systemFeaturesQueryOptions } from "@/features/system-features/client";
-import Link from "@/next/link";
-import { usePathname } from "@/next/navigation";
-import { consoleQuery } from "@/service/console";
-import AccountSection from "./components/account-section";
-import ContactSupport from "./components/contact-support";
-import MainNavLink from "./components/nav-link";
-import { WorkspaceNavGroup } from "./components/workspace-nav-group";
-import { isMainNavRouteVisible, MAIN_NAV_ROUTES } from "./routes";
+} from '@/context/workspace-state'
+import { userProfileQueryOptions } from '@/features/account-profile/client'
+import { isAgentV2Enabled } from '@/features/agent-v2/feature-flag'
+import { isContactsManagementEnabled } from '@/features/contacts/management/feature-flag'
+import { useMarketplace } from '@/features/marketplace/client'
+import { useCanViewSkills } from '@/features/skills/permissions'
+import { systemFeaturesQueryOptions } from '@/features/system-features/client'
+import Link from '@/next/link'
+import { usePathname } from '@/next/navigation'
+import { consoleQuery } from '@/service/console'
+import AccountSection from './components/account-section'
+import ContactSupport from './components/contact-support'
+import MainNavLink from './components/nav-link'
+import { WorkspaceNavGroup } from './components/workspace-nav-group'
+import { isMainNavRouteVisible, MAIN_NAV_ROUTES } from './routes'
 
-const WebAppsSection = lazy(() => import("./components/web-apps-section"));
+const WebAppsSection = lazy(() => import('./components/web-apps-section'))
 
 type NavGroupConfig = {
-  key: string;
-  label: string;
-  icon: string;
-  children: Array<{ key: string; label: string }>;
-};
+  key: string
+  label: string
+  children: Array<{ key: string; label: string }>
+}
 
 const NAV_GROUPS: NavGroupConfig[] = [
   {
-    key: "workbench",
-    label: "AI工作台",
-    icon: "i-ri-sparkling-2-line",
-    children: [{ key: "task-center", label: "任务中心" }],
-  },
-  {
-    key: "studio",
-    label: "AGENT工作室",
-    icon: "i-ri-robot-2-line",
+    key: 'workbench',
+    label: 'AI工作台',
     children: [
-      { key: "roster", label: "Agent智能体" },
-      { key: "apps", label: "Workflow工作流" },
-      { key: "skills", label: "Skills技能库" },
-      { key: "tools", label: "工具集" },
+      { key: 'sessions', label: '会话管理' },
+      { key: 'task-center', label: '任务中心' },
     ],
   },
   {
-    key: "capability",
-    label: "能力中心",
-    icon: "i-ri-apps-2-line",
+    key: 'studio',
+    label: 'AGENT工作室',
     children: [
-      { key: "models", label: "模型供应商" },
-      { key: "datasets", label: "知识库" },
-      { key: "platform", label: "开放接入" },
+      { key: 'roster', label: 'Agent智能体' },
+      { key: 'apps', label: 'Workflow工作流' },
+      { key: 'skills', label: 'Skills技能库' },
+      { key: 'tools', label: '工具集' },
     ],
   },
-];
+  {
+    key: 'capability',
+    label: '能力中心',
+    children: [
+      { key: 'models', label: '模型供应商' },
+      { key: 'datasets', label: '知识库' },
+      { key: 'platform', label: '开放接入' },
+    ],
+  },
+]
 
 export function MainNavLogo() {
   const { data: branding } = useSuspenseQuery({
     ...systemFeaturesQueryOptions(),
     select: (data) => data.branding,
-  });
+  })
   const appTitle =
     branding.enabled && branding.application_title
       ? branding.application_title
-      : "智己智能体管理平台";
+      : '智己智能体管理平台'
 
   return (
     <Link
       href="/"
-      className="flex h-8 min-w-0 shrink items-center gap-2 focus-visible:ring-2 focus-visible:ring-state-accent-solid focus-visible:outline-hidden"
+      className="flex min-w-0 shrink items-center gap-2.5 rounded-lg focus-visible:ring-2 focus-visible:ring-state-accent-solid focus-visible:outline-hidden"
       aria-label={appTitle}
-      title={appTitle}
     >
       <svg
         aria-hidden
         viewBox="0 0 32 32"
-        className="size-6 shrink-0 text-text-primary"
+        className="size-9 shrink-0 rounded-xl bg-linear-to-br from-blue-500 to-cyan-500 p-2 text-white shadow-[0_12px_28px_rgb(14_165_233/0.18)]"
         xmlns="http://www.w3.org/2000/svg"
       >
         <path
@@ -103,44 +96,14 @@ export function MainNavLogo() {
           fill="currentColor"
         />
       </svg>
-      <span className="truncate whitespace-nowrap title-sm-semibold">
-        <span className="bg-linear-to-r from-[#1D4ED8] to-[#0891B2] bg-clip-text text-transparent">
-          智己
-        </span>
-        <span className="text-text-primary">智能体管理平台</span>
+      <span
+        title={appTitle}
+        className="truncate text-xs font-bold tracking-[0.05em] whitespace-nowrap text-white"
+      >
+        {appTitle}
       </span>
     </Link>
-  );
-}
-
-function NavChildLink({
-  item,
-  label,
-  pathname,
-}: {
-  item: MainNavItem;
-  label: string;
-  pathname: string;
-}) {
-  const activated = item.active(pathname);
-  const appsHref = useStudioListHref("/apps");
-
-  return (
-    <Link
-      href={item.href === "/apps" ? appsHref : item.href}
-      scroll={false}
-      aria-current={activated ? "page" : undefined}
-      title={label}
-      className={cn(
-        "flex h-8 w-full items-center rounded-[10px] px-2 py-1.5 ps-8 outline-hidden transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-state-accent-solid",
-        activated
-          ? "bg-state-base-active system-sm-semibold text-components-menu-item-text-active"
-          : "system-sm-regular text-components-main-nav-nav-button-text hover:bg-components-main-nav-nav-button-bg-hover",
-      )}
-    >
-      <span className="min-w-0 truncate">{label}</span>
-    </Link>
-  );
+  )
 }
 
 function NavGroup({
@@ -149,77 +112,95 @@ function NavGroup({
   pathname,
   extra,
 }: {
-  group: NavGroupConfig;
-  items: Record<string, MainNavItem>;
-  pathname: string;
-  extra?: ReactNode;
+  group: NavGroupConfig
+  items: Record<string, MainNavItem>
+  pathname: string
+  extra?: ReactNode
 }) {
-  const visibleChildren = group.children.filter((child) => items[child.key]);
-  const childActive = visibleChildren.some((child) =>
-    items[child.key].active(pathname),
-  );
-  const [open, setOpen] = useState(childActive);
+  const visibleChildren = group.children.flatMap((child) => {
+    const item = items[child.key]
+    return item ? [{ key: child.key, item: { ...item, label: child.label } }] : []
+  })
+  const activeChild = visibleChildren.find(({ item }) => item.active(pathname))?.key
+  const [previousActiveChild, setPreviousActiveChild] = useState(activeChild)
+  const [open, setOpen] = useState(true)
+  if (activeChild !== previousActiveChild) {
+    setPreviousActiveChild(activeChild)
+    if (activeChild) setOpen(true)
+  }
 
-  useEffect(() => {
-    if (childActive) setOpen(true);
-  }, [childActive]);
-
-  if (visibleChildren.length === 0 && !extra) return null;
+  if (visibleChildren.length === 0 && !extra) return null
 
   return (
-    <Collapsible open={open} onOpenChange={setOpen}>
+    <Collapsible className="mt-5" open={open} onOpenChange={setOpen}>
       <CollapsibleTrigger
         title={group.label}
-        className={cn(
-          "group flex h-8 w-full items-center gap-2 rounded-[10px] bg-components-main-nav-nav-button-bg px-2 py-1.5 text-components-main-nav-nav-button-text outline-hidden transition-colors hover:bg-components-main-nav-nav-button-bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-state-accent-solid",
-          childActive && "system-md-semibold",
-        )}
+        className="group mb-3 flex min-h-4 w-full items-center gap-2 rounded-lg px-3 text-start text-xs font-semibold tracking-wider text-slate-400 uppercase outline-hidden transition-colors hover:text-slate-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-state-accent-solid focus-visible:outline-solid"
       >
-        <span aria-hidden className={cn(group.icon, "size-5 shrink-0")} />
-        <span className="min-w-0 flex-1 truncate text-start system-md-medium">
-          {group.label}
-        </span>
+        <span aria-hidden className="size-1 shrink-0 rounded-full bg-[#3b82f6]" />
+        <span className="min-w-0 flex-1 truncate">{group.label}</span>
         <span
           aria-hidden
-          className="i-ri-arrow-down-s-line size-4 shrink-0 transition-transform duration-100 group-data-panel-open:rotate-180"
+          className="i-custom-vender-lucide-chevron-down size-3.5 shrink-0 transition-transform duration-100 group-data-panel-open:rotate-180"
         />
       </CollapsibleTrigger>
-      <CollapsiblePanel className="space-y-px py-0.5">
-        {visibleChildren.map((child) => (
-          <NavChildLink
-            key={child.key}
-            item={items[child.key]}
-            label={child.label}
-            pathname={pathname}
-          />
+      <CollapsiblePanel className="space-y-1">
+        {visibleChildren.map(({ key, item }) => (
+          <MainNavLink key={key} item={item} pathname={pathname} />
         ))}
         {extra}
       </CollapsiblePanel>
     </Collapsible>
-  );
+  )
+}
+
+export function MainNavBreadcrumb({ pathname }: { pathname: string }) {
+  const route = MAIN_NAV_ROUTES.find((item) => item.active(pathname))
+  const group = NAV_GROUPS.find((item) => item.children.some((child) => child.key === route?.key))
+  const child = group?.children.find((item) => item.key === route?.key)
+  const label = child?.label ?? (route && 'label' in route ? route.label : '')
+
+  return (
+    <div className="platform-breadcrumb flex min-w-0 items-center gap-2 text-[11px] font-medium">
+      {group && (
+        <>
+          <span className="hidden shrink-0 sm:inline">{group.label}</span>
+          <span
+            aria-hidden
+            className="i-custom-vender-lucide-chevron-right hidden size-3 shrink-0 sm:inline-block rtl:rotate-180"
+          />
+        </>
+      )}
+      <span
+        className="platform-breadcrumb-current truncate"
+        aria-current={label ? 'page' : undefined}
+        title={label}
+      >
+        {label}
+      </span>
+    </div>
+  )
 }
 
 export function MainNavPanel({ headerAction }: { headerAction: ReactNode }) {
-  const { t } = useTranslation(["common", "navigation", "contacts"]);
-  const pathname = usePathname();
-  const isCurrentWorkspaceDatasetOperator = useAtomValue(
-    isCurrentWorkspaceDatasetOperatorAtom,
-  );
-  const isCurrentWorkspaceManager = useAtomValue(isCurrentWorkspaceManagerAtom);
-  const marketplaceEnabled = useMarketplace() !== null;
+  const { t } = useTranslation(['common', 'navigation'])
+  const pathname = usePathname()
+  const isCurrentWorkspaceDatasetOperator = useAtomValue(isCurrentWorkspaceDatasetOperatorAtom)
+  const isCurrentWorkspaceManager = useAtomValue(isCurrentWorkspaceManagerAtom)
+  const marketplaceEnabled = useMarketplace() !== null
   const { data: currentEnv } = useSuspenseQuery({
     ...userProfileQueryOptions(),
     select: (data) => data.meta.currentEnv,
-  });
-  const agentV2Enabled = isAgentV2Enabled();
-  const contactsEnabled = isContactsManagementEnabled();
-  const canViewSkills = useCanViewSkills();
+  })
+  const agentV2Enabled = isAgentV2Enabled()
+  const contactsEnabled = isContactsManagementEnabled()
+  const canViewSkills = useCanViewSkills()
   const { data: enableSkill } = useQuery(
     consoleQuery.features.get.queryOptions({
       select: (features) => features.enable_skill,
     }),
-  );
-  const showEnvTag = currentEnv === "TESTING" || currentEnv === "DEVELOPMENT";
+  )
+  const showEnvTag = currentEnv === 'TESTING' || currentEnv === 'DEVELOPMENT'
 
   const navItems = useMemo<Record<string, MainNavItem>>(() => {
     const entries = MAIN_NAV_ROUTES.filter((route) =>
@@ -234,11 +215,7 @@ export function MainNavPanel({ headerAction }: { headerAction: ReactNode }) {
       }),
     ).map((route) => {
       const label =
-        "label" in route
-          ? route.label
-          : "ns" in route
-            ? t(($) => $[route.labelKey], { ns: route.ns })
-            : t(($) => $[route.labelKey], { ns: "navigation" });
+        'label' in route ? route.label : t(($) => $[route.labelKey], { ns: 'navigation' })
 
       return [
         route.key,
@@ -247,12 +224,11 @@ export function MainNavPanel({ headerAction }: { headerAction: ReactNode }) {
           label,
           active: route.active,
           icon: route.icon,
-          activeIcon: route.activeIcon,
         },
-      ] as const;
-    });
+      ] as const
+    })
 
-    return Object.fromEntries(entries);
+    return Object.fromEntries(entries)
   }, [
     agentV2Enabled,
     contactsEnabled,
@@ -262,30 +238,26 @@ export function MainNavPanel({ headerAction }: { headerAction: ReactNode }) {
     isCurrentWorkspaceManager,
     marketplaceEnabled,
     t,
-  ]);
+  ])
 
   return (
-    <div className="flex min-h-0 w-60 flex-1 flex-col overflow-hidden">
-      <div className="flex items-center justify-between ps-4 pe-2 pt-3 pb-2">
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      <div className="flex h-19 shrink-0 items-center justify-between gap-1 border-b border-slate-700 px-3">
         <MainNavLogo />
         {headerAction}
       </div>
       <nav
-        aria-label={t(($) => $["navigation.primary"], { ns: "common" })}
-        className="isolate flex flex-col gap-px p-2"
+        aria-label={t(($) => $['navigation.primary'], { ns: 'common' })}
+        className="isolate overflow-y-auto overscroll-contain px-2.5 py-4"
       >
-        {navItems.home && (
-          <MainNavLink item={navItems.home} pathname={pathname} />
-        )}
+        {navItems.home && <MainNavLink item={navItems.home} pathname={pathname} />}
         {NAV_GROUPS.map((group) => (
           <NavGroup
             key={group.key}
             group={group}
             items={navItems}
             pathname={pathname}
-            extra={
-              group.key === "capability" ? <WorkspaceNavGroup /> : undefined
-            }
+            extra={group.key === 'capability' ? <WorkspaceNavGroup /> : undefined}
           />
         ))}
       </nav>
@@ -300,35 +272,33 @@ export function MainNavPanel({ headerAction }: { headerAction: ReactNode }) {
         </div>
       )}
     </div>
-  );
+  )
 }
 
 export function MainNavFooter() {
   return (
-    <div className="w-60">
+    <div className="shrink-0 border-t border-slate-700">
       <ContactSupport placement="sidebar" />
-      <div className="flex items-center justify-between bg-linear-to-b from-background-body-transparent to-background-body to-50% py-3 ps-3 pe-1 backdrop-blur-[2px]">
-        <div className="flex min-w-0 items-center gap-1 overflow-hidden">
-          <AccountSection />
-        </div>
+      <div className="flex min-w-0 items-center p-3">
+        <AccountSection />
       </div>
     </div>
-  );
+  )
 }
 
 export function MainNav({ className }: MainNavProps) {
   return (
     <aside
       className={cn(
-        "relative flex h-full w-60 shrink-0 flex-col overflow-hidden bg-background-body transition-all",
+        'platform-sidebar relative flex h-full w-56 shrink-0 flex-col overflow-hidden border-e border-slate-700',
         className,
       )}
     >
       <MainNavPanel headerAction={null} />
-      <div className="isolate w-60 shrink-0">
+      <div className="isolate shrink-0">
         <StepByStepTourMount className="relative z-1 ms-2.5 -mb-1 h-8 w-45.75 overflow-visible" />
         <MainNavFooter />
       </div>
     </aside>
-  );
+  )
 }

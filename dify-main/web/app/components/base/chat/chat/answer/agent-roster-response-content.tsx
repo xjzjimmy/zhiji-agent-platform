@@ -2,6 +2,7 @@ import type { ToolActivity } from './tool-activity-item'
 import type { ThoughtItem } from '@/app/components/base/chat/chat/type'
 import type { ChatItem } from '@/app/components/base/chat/types'
 import type { Locale } from '@/i18n'
+import { cn } from '@langgenius/dify-ui/cn'
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@langgenius/dify-ui/collapsible'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -17,6 +18,7 @@ type AgentRosterResponseContentProps = {
   responding?: boolean
   content?: string
   showThoughts?: boolean
+  sessionAppearance?: boolean
 }
 
 type AgentActivityEntry =
@@ -176,10 +178,12 @@ function AgentActivityItem({
   thought,
   responding,
   showThoughts,
+  sessionAppearance,
 }: {
   thought: ThoughtItem
   responding?: boolean
   showThoughts: boolean
+  sessionAppearance?: boolean
 }) {
   const locale = useLocale()
   const tools = getToolActivities(thought, locale, responding)
@@ -192,7 +196,11 @@ function AgentActivityItem({
         </div>
       )}
       {tools.map((tool) => (
-        <ToolActivityItem key={`${getThoughtKey(thought)}-${tool.key}`} tool={tool} />
+        <ToolActivityItem
+          key={`${getThoughtKey(thought)}-${tool.key}`}
+          tool={tool}
+          sessionAppearance={sessionAppearance}
+        />
       ))}
       {!!thought.message_files?.length && (
         <FileList
@@ -213,12 +221,14 @@ function AgentActivityDisclosure({
   responding,
   defaultOpen,
   showThoughts,
+  sessionAppearance,
 }: {
   item: ChatItem
   entries: AgentActivityEntry[]
   responding?: boolean
   defaultOpen?: boolean
   showThoughts: boolean
+  sessionAppearance?: boolean
 }) {
   const { t } = useTranslation(['agentV2'])
   const workingDuration = useWorkingDuration(responding)
@@ -235,17 +245,32 @@ function AgentActivityDisclosure({
     <Collapsible className="w-full max-w-full items-start gap-1" defaultOpen={defaultOpen}>
       <CollapsibleTrigger
         aria-label={title}
-        className="group/thinking flex h-6 min-h-0 max-w-full touch-manipulation items-center justify-start gap-1 rounded-md p-1 text-start system-xs-medium text-text-tertiary select-none hover:bg-state-base-hover hover:text-text-primary focus-visible:bg-state-base-hover data-panel-open:text-text-primary"
+        className={cn(
+          'group/thinking flex min-h-0 max-w-full touch-manipulation items-center justify-start gap-1 rounded-md text-start system-xs-medium select-none',
+          sessionAppearance
+            ? 'h-7 w-full border border-purple-200 bg-purple-50 px-2 text-purple-900 hover:bg-purple-100 focus-visible:bg-purple-100 dark:border-purple-500/30 dark:bg-purple-500/10 dark:text-purple-200 dark:hover:bg-purple-500/20 dark:focus-visible:bg-purple-500/20'
+            : 'h-6 p-1 text-text-tertiary hover:bg-state-base-hover hover:text-text-primary focus-visible:bg-state-base-hover data-panel-open:text-text-primary',
+        )}
       >
+        {sessionAppearance && (
+          <span className="i-custom-vender-lucide-cloud size-3.5 shrink-0" aria-hidden />
+        )}
         <span>{thinking}</span>
         {duration && (
           <>
-            <span className="system-xs-regular text-text-quaternary">·</span>
+            <span className={cn('system-xs-regular', !sessionAppearance && 'text-text-quaternary')}>
+              ·
+            </span>
             <span>{duration}</span>
           </>
         )}
         <span
-          className="i-ri-arrow-right-s-line size-4 transition-transform duration-100 ease-out group-data-panel-open/thinking:rotate-90 motion-reduce:transition-none"
+          className={cn(
+            'size-4 shrink-0 transition-transform duration-100 ease-out group-data-panel-open/thinking:rotate-90 motion-reduce:transition-none',
+            sessionAppearance
+              ? 'ms-auto i-custom-vender-lucide-chevron-right'
+              : 'i-ri-arrow-right-s-line',
+          )}
           aria-hidden
         />
       </CollapsibleTrigger>
@@ -263,6 +288,7 @@ function AgentActivityDisclosure({
                 thought={entry.thought}
                 responding={responding}
                 showThoughts={showThoughts}
+                sessionAppearance={sessionAppearance}
               />
             ),
           )}
@@ -277,6 +303,7 @@ export function AgentRosterResponseContent({
   responding,
   content,
   showThoughts = false,
+  sessionAppearance,
 }: AgentRosterResponseContentProps) {
   if (item.annotation?.logAnnotation) {
     return (
@@ -314,6 +341,7 @@ export function AgentRosterResponseContent({
           entries={entries}
           responding={responding}
           showThoughts={showThoughts}
+          sessionAppearance={sessionAppearance}
           defaultOpen={hasLiveResponseParts && (!!responding || entries.length > 0)}
         />
       )}

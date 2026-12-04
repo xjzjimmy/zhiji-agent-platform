@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session, aliased, sessionmaker
 
 from configs import dify_config
 from core.app.entities.app_invoke_entities import InvokeFrom
+from core.app.public_runtime import published_app_filter
 from core.workflow.node_execution_process_data import WORKFLOW_AGENT_BINDING_ID_KEY
 from graphon.enums import WorkflowNodeExecutionStatus
 from libs.datetime_utils import parse_time_range
@@ -24,7 +25,7 @@ from libs.helper import convert_datetime_to_date, escape_like_pattern, to_timest
 from machinery.context import RequestContext
 from models.account import Account
 from models.agent import WorkflowAgentNodeBinding
-from models.enums import CreatorUserRole, FeedbackFromSource, FeedbackRating, MessageStatus
+from models.enums import ConversationFromSource, CreatorUserRole, FeedbackFromSource, FeedbackRating, MessageStatus
 from models.model import App, Conversation, Message, MessageFeedback
 from models.workflow import (
     Workflow,
@@ -33,8 +34,17 @@ from models.workflow import (
     WorkflowRun,
     WorkflowType,
 )
+from repositories.app.agent_app_queries import get_roster_agent_app
 from repositories.app.agent_runtime_app import resolve_agent_runtime_app
-from services.agent.observability_contracts import AgentLogQuery, AgentObservabilityNotFoundError, AgentStatisticsQuery
+from repositories.app.agent_workbench import own_workbench_session_filter
+from services.agent.observability_contracts import (
+    AgentLogQuery,
+    AgentObservabilityNotFoundError,
+    AgentSessionFilters,
+    AgentSessionIdentity,
+    AgentSessionSource,
+    AgentStatisticsQuery,
+)
 
 
 @dataclass(frozen=True)
@@ -186,6 +196,104 @@ class AgentObservabilityQueries:
             "created_at": to_timestamp(message.created_at),
             "updated_at": to_timestamp(message.updated_at),
         }
+
+    @staticmethod
+    def _visible_sessions(app: App, account_id: str) -> sa.ColumnElement[bool]:
+        """Limit both list and detail reads to this App's web visits and the caller's own workbench chats."""
+        own = own_workbench_session_filter(account_id)
+        published_link = and_(
+            Conversation.invoke_from == InvokeFrom.WEB_APP,
+            Conversation.from_source == ConversationFromSource.API,
+            Conversation.from_account_id.is_(None),
+        )
+        return and_(Conversation.app_id == app.id, Conversation.is_deleted.is_(False), or_(own, published_link))
+
+    def list_sessions(self, *, app: App, account_id: str, filters: AgentSessionFilters) -> dict[str, Any]:
+        """Page visible sessions after applying source, initiating identity, and literal keyword filters."""
+        is_workbench = Conversation.invoke_from == InvokeFrom.EXPLORE
+        identity = sa.case(
+            (is_workbench, AgentSessionIdentity.SELF.value),
+            (Conversation.webapp_authenticated.is_(True), AgentSessionIdentity.AUTHENTICATED.value),
+            (Conversation.webapp_authenticated.is_(False), AgentSessionIdentity.GUEST.value),
+            else_=AgentSessionIdentity.UNKNOWN.value,
+        )
+        stmt = select(
+            Conversation.id,
+            Conversation.name,
+            Conversation.created_at,
+            Conversation.updated_at,
+            is_workbench.label("is_workbench"),
+            identity.label("identity"),
+        ).where(self._visible_sessions(app, account_id))
+        if filters.identity is not None:
+            stmt = stmt.where(identity == filters.identity.value)
+        if filters.source is not None:
+            stmt = stmt.where(is_workbench if filters.source == AgentSessionSource.WORKBENCH else ~is_workbench)
+        if filters.keyword and (keyword := filters.keyword.strip()):
+            pattern = f"%{escape_like_pattern(keyword)}%"
+            matching_message = (
+                select(Message.id)
+                .where(
+                    Message.app_id == app.id,
+                    Message.conversation_id == Conversation.id,
+                    or_(Message.query.ilike(pattern, escape="\\"), Message.answer.ilike(pattern, escape="\\")),
+                )
+                .exists()
+            )
+            stmt = stmt.where(or_(Conversation.name.ilike(pattern, escape="\\"), matching_message))
+
+        total = self._session.scalar(select(func.count()).select_from(stmt.subquery())) or 0
+        rows = self._session.execute(
+            stmt.order_by(Conversation.updated_at.desc(), Conversation.id.desc())
+            .offset((filters.page - 1) * filters.limit)
+            .limit(filters.limit)
+        )
+        data = [
+            {
+                "conversation_id": row.id,
+                "title": row.name,
+                "created_at": to_timestamp(row.created_at),
+                "updated_at": to_timestamp(row.updated_at),
+                "source": AgentSessionSource.WORKBENCH if row.is_workbench else AgentSessionSource.WEBAPP,
+                "identity": row.identity,
+                "can_resume": row.is_workbench,
+            }
+            for row in rows
+        ]
+        return {
+            "data": data,
+            "page": filters.page,
+            "limit": filters.limit,
+            "total": total,
+            "has_more": filters.page * filters.limit < total,
+        }
+
+    def list_session_messages(
+        self,
+        *,
+        app: App,
+        account_id: str,
+        conversation_id: str,
+        page: int,
+        limit: int,
+    ) -> dict[str, Any]:
+        """Return a chronological page without exposing an out-of-scope conversation by its ID."""
+        visible = select(Conversation.id).where(
+            self._visible_sessions(app, account_id), Conversation.id == conversation_id
+        )
+        if self._session.scalar(visible) is None:
+            raise AgentObservabilityNotFoundError
+        scope = and_(Message.app_id == app.id, Message.conversation_id.in_(visible))
+        total = self._session.scalar(select(func.count()).select_from(Message).where(scope)) or 0
+        messages = self._session.scalars(
+            select(Message)
+            .where(scope)
+            .order_by(Message.created_at, Message.id)
+            .offset((page - 1) * limit)
+            .limit(limit)
+        )
+        data = [self.serialize_log_message(message) | {"feedback_enabled": False} for message in messages]
+        return {"data": data, "page": page, "limit": limit, "total": total, "has_more": page * limit < total}
 
     def list_logs(self, *, app: App, agent_id: str, params: AgentLogQueryParams) -> dict[str, Any]:
         source_filters = self.resolve_source_filters(params.sources)
@@ -1353,6 +1461,39 @@ class SQLAlchemyAgentObservabilityRepository:
             start=start,
             end=end,
         )
+
+    @contextmanager
+    def _session_runtime(self, context: RequestContext, agent_id: str) -> Generator[tuple[Session, App]]:
+        """Resolve the same app as the workbench send endpoint without creating a backing app."""
+        with self._session_factory() as session:
+            app = get_roster_agent_app(session, tenant_id=context.active_workspace_id, agent_id=agent_id)
+            if app is None:
+                raise AgentObservabilityNotFoundError
+            yield session, app
+
+    def list_sessions(self, context: RequestContext, agent_id: str, filters: AgentSessionFilters) -> dict[str, object]:
+        """List sessions solely within the admitted workspace and Agent."""
+        with self._session_runtime(context, agent_id) as (session, app):
+            result = AgentObservabilityQueries(session).list_sessions(
+                app=app, account_id=context.account_id, filters=filters
+            )
+            result["can_start"] = (
+                session.scalar(select(App.id).where(App.id == app.id, published_app_filter())) is not None
+            )
+            return result
+
+    def list_session_messages(
+        self, context: RequestContext, agent_id: str, conversation_id: str, *, page: int, limit: int
+    ) -> dict[str, object]:
+        """Recheck workspace, Agent, and conversation visibility for each page of history."""
+        with self._session_runtime(context, agent_id) as (session, app):
+            return AgentObservabilityQueries(session).list_session_messages(
+                app=app,
+                account_id=context.account_id,
+                conversation_id=conversation_id,
+                page=page,
+                limit=limit,
+            )
 
     def list_logs(self, context: RequestContext, agent_id: str, query: AgentLogQuery) -> dict[str, object]:
         """Return matching conversation logs after closing their database session."""

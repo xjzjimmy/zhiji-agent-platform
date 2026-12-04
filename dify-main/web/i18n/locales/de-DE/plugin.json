@@ -146,7 +146,7 @@
   "detailPanel.toolSelector.unsupportedContent2": "Klicken Sie hier, um die Version zu wechseln.",
   "detailPanel.toolSelector.unsupportedMCPTool": "Die derzeit ausgewählte Agentenstrategie-Plugin-Version unterstützt keine MCP-Tools.",
   "detailPanel.toolSelector.unsupportedTitle": "Nicht unterstützte Aktion",
-  "difyVersionNotCompatible": "Die aktuelle Dify-Version ist mit diesem Plugin nicht kompatibel, bitte aktualisieren Sie auf die erforderliche Mindestversion: {{minimalDifyVersion}}",
+  "difyVersionNotCompatible": "Die aktuelle Zhiji-Version ist mit diesem Plugin nicht kompatibel, bitte aktualisieren Sie auf die erforderliche Mindestversion: {{minimalDifyVersion}}",
   "endpointsEnabled": "{{num}} Gruppen von Endpunkten aktiviert",
   "error.fetchReleasesError": "Freigaben können nicht abgerufen werden. Bitte versuchen Sie es später erneut.",
   "error.inValidGitHubUrl": "Ungültige GitHub-URL. Bitte geben Sie eine gültige URL im Format ein: https://github.com/owner/repo",

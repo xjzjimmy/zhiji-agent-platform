@@ -66,7 +66,7 @@ const skeletonCardIds = Array.from(
   { length: 6 },
   (_, index) => `agent-roster-skeleton-card-${index}`,
 )
-const AGENT_ROSTER_GRID_CLASS_NAME = cn('gap-2.5', MAIN_NAV_APP_CARD_GRID_CLASS_NAME)
+const AGENT_ROSTER_GRID_CLASS_NAME = cn('gap-3', MAIN_NAV_APP_CARD_GRID_CLASS_NAME)
 const emptyPlaceholderCardIds = Array.from(
   { length: 16 },
   (_, index) => `agent-roster-placeholder-card-${index}`,
@@ -83,7 +83,7 @@ function AgentRosterSkeleton() {
       {skeletonCardIds.map((id) => (
         <div
           key={id}
-          className="relative h-36.5 rounded-xl border-[0.5px] border-components-card-border bg-components-card-bg shadow-xs shadow-shadow-shadow-3"
+          className="relative h-36.5 rounded-2xl border border-components-card-border bg-components-card-bg shadow-xs shadow-shadow-shadow-3"
         >
           <div className="flex items-center gap-3 ps-3.5 pe-4 pt-3.5 pb-2">
             <SkeletonRectangle className="my-0 size-12 shrink-0 rounded-full opacity-20" />
@@ -122,7 +122,7 @@ function AgentRosterPlaceholderState({
   return (
     <div
       aria-labelledby="agent-roster-placeholder-title"
-      className="relative min-h-[calc(100vh-142px)] overflow-hidden"
+      className="relative min-h-80 overflow-hidden"
       role={role}
     >
       <div
@@ -318,7 +318,7 @@ function AgentRosterItem({
       )}
     </>
   )
-  const cardClassName = 'flex h-full min-w-0 flex-col rounded-xl pb-9 outline-hidden'
+  const cardClassName = 'flex h-full min-w-0 flex-col rounded-2xl pb-9 outline-hidden'
 
   return (
     <li
@@ -326,7 +326,7 @@ function AgentRosterItem({
       aria-labelledby={nameId}
       aria-describedby={defaultSection ? undefined : accessibleDescriptionIds || undefined}
       className={cn(
-        "group relative isolate col-span-1 h-36.5 min-w-0 overflow-hidden rounded-xl border-[0.5px] border-solid border-components-card-border bg-components-card-bg shadow-xs shadow-shadow-shadow-3 transition-shadow duration-200 ease-in-out after:pointer-events-none after:absolute after:inset-0 after:z-1 after:rounded-xl after:content-[''] focus-within:bg-components-card-bg-alt has-[>a:focus-visible]:after:inset-ring-2 has-[>a:focus-visible]:after:inset-ring-state-accent-solid has-[>button:focus-visible]:after:inset-ring-2 has-[>button:focus-visible]:after:inset-ring-state-accent-solid motion-reduce:transition-none",
+        "group relative isolate col-span-1 h-36.5 min-w-0 overflow-hidden rounded-2xl border border-components-card-border bg-components-card-bg shadow-xs shadow-shadow-shadow-3 transition-shadow duration-200 ease-in-out after:pointer-events-none after:absolute after:inset-0 after:z-1 after:rounded-2xl after:content-[''] focus-within:bg-components-card-bg-alt has-[>a:focus-visible]:after:inset-ring-2 has-[>a:focus-visible]:after:inset-ring-state-accent-solid has-[>button:focus-visible]:after:inset-ring-2 has-[>button:focus-visible]:after:inset-ring-state-accent-solid motion-reduce:transition-none",
         isPreviewOnly
           ? 'opacity-60'
           : 'hover:bg-components-card-bg-alt hover:shadow-md hover:shadow-shadow-shadow-5 has-data-popup-open:bg-components-card-bg-alt has-data-popup-open:shadow-md has-data-popup-open:shadow-shadow-shadow-5 [@media(hover:none)]:bg-components-card-bg-alt',
@@ -474,7 +474,7 @@ export function AgentRosterList({
         aria-labelledby={ariaLabelledBy}
         aria-busy={isBusy}
         tabIndex={-1}
-        className="min-w-0 px-2 pt-2 pb-8 outline-hidden sm:px-8"
+        className="min-w-0 px-4 pt-2 pb-8 outline-hidden sm:px-8"
       >
         {state.status === 'pending' && (
           <div className={AGENT_ROSTER_GRID_CLASS_NAME}>

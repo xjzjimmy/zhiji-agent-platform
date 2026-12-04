@@ -146,7 +146,7 @@
   "detailPanel.toolSelector.unsupportedContent2": "Kliknij, aby zmienić wersję.",
   "detailPanel.toolSelector.unsupportedMCPTool": "Obecnie wybrana wersja wtyczki strategii agenta nie obsługuje narzędzi MCP.",
   "detailPanel.toolSelector.unsupportedTitle": "Nieobsługiwana akcja",
-  "difyVersionNotCompatible": "Obecna wersja Dify nie jest kompatybilna z tym wtyczką, proszę zaktualizować do minimalnej wymaganej wersji: {{minimalDifyVersion}}",
+  "difyVersionNotCompatible": "Obecna wersja Zhiji nie jest kompatybilna z tym wtyczką, proszę zaktualizować do minimalnej wymaganej wersji: {{minimalDifyVersion}}",
   "endpointsEnabled": "{{num}} włączone zestawy punktów końcowych",
   "error.fetchReleasesError": "Nie można pobrać wydań. Spróbuj ponownie później.",
   "error.inValidGitHubUrl": "Nieprawidłowy adres URL usługi GitHub. Podaj prawidłowy adres URL w formacie: https://github.com/owner/repo",

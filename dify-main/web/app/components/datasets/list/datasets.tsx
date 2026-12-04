@@ -21,7 +21,7 @@ import DatasetCard from './dataset-card'
 import DatasetCardSkeleton from './dataset-card-skeleton'
 import { useInvalidDatasetList } from './use-dataset-list'
 
-const DATASET_GRID_CLASS_NAME = cn('content-start gap-2.5', MAIN_NAV_APP_CARD_GRID_CLASS_NAME)
+const DATASET_GRID_CLASS_NAME = cn('content-start gap-3', MAIN_NAV_APP_CARD_GRID_CLASS_NAME)
 
 type DatasetListQuery = UseInfiniteQueryResult<InfiniteData<DatasetListResponse, number>>
 
@@ -101,7 +101,7 @@ const Datasets = ({
       role="region"
       aria-label={t(($) => $.knowledge, { ns: 'dataset' })}
       aria-busy={isFetching}
-      className="relative grow px-8 pt-2 focus-visible:outline-2 focus-visible:outline-state-accent-solid"
+      className="relative grow px-4 pt-2 focus-visible:outline-2 focus-visible:outline-state-accent-solid sm:px-8"
     >
       {showDatasetSkeleton ? (
         <div role="status" aria-label={t(($) => $.loading, { ns: 'common' })}>

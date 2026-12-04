@@ -61,9 +61,9 @@ class Capability(AbstractCapability[Deps]):
         config = Config.model_validate(ctx.deps.layers[self.name]["config"])
         bindings = [{"id": space.id, "name": space.name, "description": space.description} for space in config.spaces]
         return (
-            "KnowledgeFS is available through the installed `dify-agent knowledge` CLI in shell_run. "
+            "KnowledgeFS is available through the installed `zhiji-agent knowledge` CLI in shell_run. "
             "You choose whether, when and how to investigate; no automatic retrieval has run.\n"
-            "Use `dify-agent knowledge --help` and command --help for syntax. Start with `knowledge spaces`. "
+            "Use `zhiji-agent knowledge --help` and command --help for syntax. Start with `knowledge spaces`. "
             "Commands: spaces, capabilities, search, ls, tree, find, grep, cat, stat, diff, open, images, image. "
             "Select one allowed --space (ID or exact alias). Read only /knowledge paths. "
             "Browse or search, then open promising node IDs/receipts. Search is evidence-only fast retrieval, "
@@ -71,7 +71,7 @@ class Capability(AbstractCapability[Deps]):
             "Ranks apply only within one space; do not compare scores across different embedding models.\n"
             "All commands emit complete versioned JSON; check errors/truncation and use cursors or narrow queries. "
             "Use separate calls for different spaces, and explain unavailable spaces or unsupported image queries. "
-            "`search --image-file-id` accepts an authorized upload UUID or the canonical dify-file-ref "
+            "`search --image-file-id` accepts an authorized upload UUID or the canonical file reference "
             "of an input with transfer_method local_file; copy the provided reference without decoding it, never use URLs. "
             "`images --receipt` lists images/captions; `image --receipt --item-id` delivers a bounded image "
             "through a trusted runtime side channel only when this Agent model supports vision. "
@@ -133,7 +133,7 @@ class Capability(AbstractCapability[Deps]):
         try:
             async with asyncio.timeout(15):
                 result = await shell.run_remote_script(
-                    "dify-agent knowledge --protocol-version", inject_agent_stub_env=True
+                    "zhiji-agent knowledge --protocol-version", inject_agent_stub_env=True
                 )
         except TimeoutError as exc:
             raise KnowledgeFsError(
@@ -141,13 +141,13 @@ class Capability(AbstractCapability[Deps]):
             ) from exc
         if result.exit_code != 0 or not result.output_complete or result.output.strip() != "1":
             raise KnowledgeFsError(
-                "KNOWLEDGE_CLI_OUTDATED", "Update the sandbox dify-agent CLI to knowledge protocol v1.", 503
+                "KNOWLEDGE_CLI_OUTDATED", "Update the sandbox zhiji-agent CLI to knowledge protocol v1.", 503
             )
         # Authorization-only readiness check: no retrieval/model invocation.
         # A static console flag cannot verify a separate Stub deployment.
         try:
             async with asyncio.timeout(15):
-                probe = await shell.run_remote_script("dify-agent knowledge spaces", inject_agent_stub_env=True)
+                probe = await shell.run_remote_script("zhiji-agent knowledge spaces", inject_agent_stub_env=True)
             if probe.exit_code != 0 or not probe.output_complete:
                 raise ValueError("incomplete readiness response")
             ready = KnowledgeFsCommandResult.model_validate_json(probe.output)

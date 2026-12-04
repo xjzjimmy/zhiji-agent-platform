@@ -25,6 +25,7 @@ from models.agent_config_entities import (
     WorkflowNodeJobConfig,
     WorkflowPreviousNodeOutputRef,
 )
+from services.agent.observability_contracts import AgentSessionIdentity, AgentSessionSource
 from services.entities.agent_entities import (
     ComposerCandidateCapabilities,
     ComposerSaveStrategy,
@@ -149,6 +150,25 @@ class AgentLogSourceGroupResponse(ResponseModel):
 class AgentLogSourceListResponse(ResponseModel):
     data: list[AgentLogSourceResponse]
     groups: list[AgentLogSourceGroupResponse]
+
+
+class AgentSessionItemResponse(ResponseModel):
+    conversation_id: str
+    title: str
+    source: AgentSessionSource
+    identity: AgentSessionIdentity
+    can_resume: bool
+    created_at: int
+    updated_at: int
+
+
+class AgentSessionListResponse(ResponseModel):
+    can_start: bool
+    data: list[AgentSessionItemResponse]
+    page: int
+    limit: int
+    total: int
+    has_more: bool
 
 
 class AgentLogConversationItemResponse(ResponseModel):

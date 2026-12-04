@@ -6,7 +6,7 @@ import (
 	"fmt"
 )
 
-// ConnectResponse is the JSON output for `dify-agent connect --json`.
+// ConnectResponse is the JSON output for `zhiji-agent connect --json`.
 type ConnectResponse struct {
 	ConnectionID string `json:"connection_id"`
 	Status       string `json:"status"`

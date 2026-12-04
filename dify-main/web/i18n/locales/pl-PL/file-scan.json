@@ -7,7 +7,7 @@
   "dialog.endpoint": "Punkt końcowy (opcjonalnie)",
   "dialog.endpointDescription": "Tylko dla prywatnej instancji Cloudmersive. Musi to być adres URL HTTPS.",
   "dialog.endpointUrl": "Adres URL punktu końcowego",
-  "dialog.endpointUrlDescription": "Dify wysyła każdy plik pod ten adres i oczekuje na wynik skanowania. Format żądania opisano w dokumentacji pomocy.",
+  "dialog.endpointUrlDescription": "Zhiji wysyła każdy plik pod ten adres i oczekuje na wynik skanowania. Format żądania opisano w dokumentacji pomocy.",
   "dialog.endpointUrlInvalid": "Wprowadź prawidłowy adres zaczynający się od http:// lub https://.",
   "dialog.getApiKey": "Uzyskaj klucz API od {{vendor}}",
   "dialog.name": "Nazwa",

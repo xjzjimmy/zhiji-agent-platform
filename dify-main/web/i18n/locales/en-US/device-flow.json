@@ -39,7 +39,7 @@
   "errorSso.backToLoginOptions": "← Back to login options",
   "errorSso.title": "Sign-in could not be completed",
   "ssoError.default": "Single sign-on could not be completed. Try again.",
-  "ssoError.emailBelongsToZhijiAccount": "This identity is linked to a Zhiji account. Use “Sign in with Zhiji account” instead.",
+  "ssoError.emailBelongsToDifyAccount": "This identity is linked to a Zhiji account. Use “Sign in with Zhiji account” instead.",
   "success.goToConsole": "Go to Zhiji console →",
   "success.subtitle": "Return to your terminal to continue.",
   "success.title": "You're signed in",

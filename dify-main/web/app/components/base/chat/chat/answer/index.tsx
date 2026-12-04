@@ -39,6 +39,7 @@ type AnswerProps = {
   noChatInput?: boolean
   switchSibling?: (siblingMessageId: string) => void
   hideAvatar?: boolean
+  sessionAgentName?: string
   renderAgentContent?: (props: {
     item: ChatItem
     responding?: boolean
@@ -62,6 +63,7 @@ const Answer: FC<AnswerProps> = ({
   noChatInput,
   switchSibling,
   hideAvatar,
+  sessionAgentName,
   renderAgentContent,
   onHumanInputFormSubmit,
 }) => {
@@ -164,10 +166,27 @@ const Answer: FC<AnswerProps> = ({
   // graphon's is_final (on BOTH the text and reasoning channels) is a node-terminal marker
   // that trails the whole answer, so it can't drive ①; the answer-started signal must.
   const reasoningDone = !contentIsEmpty || !!item.reasoningFinished || responding === false
+  const isSession = sessionAgentName !== undefined
+  const bubbleClassName = cn(
+    'relative inline-block max-w-full rounded-2xl body-lg-regular text-text-primary',
+    isSession
+      ? 'w-full border border-components-panel-border bg-components-card-bg px-4 py-3 shadow-xs sm:px-6 sm:py-4'
+      : 'bg-chat-bubble-bg px-4 py-3',
+  )
+  const sessionRole = isSession && (
+    <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-text-primary">
+      {!hideAvatar && (
+        <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-red-600 text-white">
+          <span className="i-custom-vender-lucide-bot size-3.5" aria-hidden />
+        </span>
+      )}
+      <span className="min-w-0 wrap-anywhere">{sessionAgentName}</span>
+    </div>
+  )
 
   return (
-    <div className="mb-2 flex last:mb-0">
-      {!hideAvatar && (
+    <div className={cn('flex last:mb-0', isSession ? 'mb-6' : 'mb-2')}>
+      {!hideAvatar && !isSession && (
         <div className="relative size-10 shrink-0">
           {answerIcon || <AnswerIcon />}
           {responding && (
@@ -178,22 +197,21 @@ const Answer: FC<AnswerProps> = ({
         </div>
       )}
       <div
-        className="chat-answer-container group ms-4 w-0 grow pb-4"
+        className={cn(
+          'chat-answer-container group w-0 grow',
+          isSession ? 'max-w-2xl' : 'ms-4 pb-4',
+        )}
         ref={containerRef}
         data-testid="chat-answer-container"
       >
         {/* Block 1: Workflow Process + Human Input Forms */}
         {hasHumanInputs && (
           <div
-            className={cn('group relative pe-10', chatAnswerContainerInner)}
+            className={cn('group relative', !isSession && 'pe-10', chatAnswerContainerInner)}
             data-testid="chat-answer-container-humaninput"
           >
-            <div
-              ref={humanInputFormContainerRef}
-              className={cn(
-                'relative inline-block w-full max-w-full rounded-2xl bg-chat-bubble-bg px-4 py-3 body-lg-regular text-text-primary',
-              )}
-            >
+            <div ref={humanInputFormContainerRef} className={cn(bubbleClassName, 'w-full')}>
+              {sessionRole}
               {!responding && contentIsEmpty && !hasAgentContent && (
                 <Operation
                   answerActionPosition={answerActionPosition}
@@ -253,12 +271,11 @@ const Answer: FC<AnswerProps> = ({
             hasAgentContent ||
             hasReasoning ||
             hasWorkflowActivities) && (
-            <div className={cn('group relative mt-2 pe-10', chatAnswerContainerInner)}>
+            <div
+              className={cn('group relative mt-2', !isSession && 'pe-10', chatAnswerContainerInner)}
+            >
               <div className="absolute inset-s-6 -top-2 h-3 w-0.5 bg-chat-answer-human-input-form-divider-bg" />
-              <div
-                ref={contentRef}
-                className="relative inline-block w-full max-w-full rounded-2xl bg-chat-bubble-bg px-4 py-3 body-lg-regular text-text-primary"
-              >
+              <div ref={contentRef} className={cn(bubbleClassName, 'w-full')}>
                 {!responding && (
                   <Operation
                     answerActionPosition={answerActionPosition}
@@ -335,16 +352,11 @@ const Answer: FC<AnswerProps> = ({
         {/* Original single block layout (when no human inputs) */}
         {!hasHumanInputs && (
           <div
-            className={cn('group relative pe-10', chatAnswerContainerInner)}
+            className={cn('group relative', !isSession && 'pe-10', chatAnswerContainerInner)}
             data-testid="chat-answer-container-inner"
           >
-            <div
-              ref={contentRef}
-              className={cn(
-                'relative inline-block max-w-full rounded-2xl bg-chat-bubble-bg px-4 py-3 body-lg-regular text-text-primary',
-                workflowProcess && 'w-full',
-              )}
-            >
+            <div ref={contentRef} className={cn(bubbleClassName, workflowProcess && 'w-full')}>
+              {sessionRole}
               {!responding && (
                 <Operation
                   answerActionPosition={answerActionPosition}

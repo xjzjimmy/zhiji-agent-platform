@@ -233,16 +233,19 @@ export default function SkillsPage() {
       className="flex h-0 min-w-0 grow flex-col overflow-x-hidden overflow-y-auto overscroll-contain bg-background-body outline-hidden"
       onScroll={handleListScroll}
     >
-      <div className="sticky top-0 z-10 shrink-0 bg-background-body px-8 pt-4 pb-2">
-        <div className="flex h-6 min-w-0 items-center justify-between gap-4">
+      <div className="sticky top-0 z-10 shrink-0 bg-background-body px-4 pt-4 pb-3 sm:px-8 sm:pt-6">
+        <div className="flex min-w-0 items-center gap-3">
+          <span aria-hidden className="platform-page-icon">
+            <span className="i-ri-flashlight-line size-5" />
+          </span>
           <h1
             id={titleId}
-            className="min-w-0 flex-1 truncate text-[18px]/[21.6px] font-semibold text-text-primary"
+            className="min-w-0 flex-1 truncate text-2xl font-semibold tracking-tight text-text-primary sm:text-[26px]"
           >
             {t(($) => $['skillManagement.title'])}
           </h1>
         </div>
-        <div className="mt-3.5">
+        <div className="mt-4">
           <SkillsToolbar
             canEdit={canEdit}
             creating={createMutation.isPending}
@@ -254,7 +257,7 @@ export default function SkillsPage() {
         </div>
       </div>
 
-      <div className="flex-1 px-8 pt-2 pb-8">
+      <div className="flex-1 px-4 pt-2 pb-8 sm:px-8">
         <SkillGrid state={skillGridState} />
       </div>
       <Dialog

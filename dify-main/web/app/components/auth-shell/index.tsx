@@ -18,10 +18,10 @@ export function AuthShell({ children, header = true, wide = false }: AuthShellPr
   const [copyrightYear] = useState(() => new Date().getFullYear())
 
   return (
-    <div className="flex min-h-dvh w-full justify-center bg-background-default-subtle sm:bg-background-default-burn sm:p-6">
-      <div className="flex w-full min-w-0 flex-col items-center bg-background-default-subtle sm:rounded-2xl sm:border sm:border-effects-highlight">
+    <div className="platform-auth flex min-h-dvh w-full items-center justify-center p-4 sm:p-8">
+      <div className="flex w-full max-w-4xl min-w-0 flex-col items-center rounded-3xl border border-components-panel-border bg-background-default-subtle py-3 shadow-2xl sm:py-4">
         {header && <Header />}
-        <main className="flex w-full grow flex-col items-center justify-center px-4 sm:px-6 md:px-27">
+        <main className="flex w-full grow flex-col items-center justify-center px-5 py-6 sm:px-10 sm:py-10">
           <div
             className={
               wide

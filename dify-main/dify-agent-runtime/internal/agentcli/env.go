@@ -1,4 +1,4 @@
-// Package agentcli implements the dify-agent CLI that runs inside the sandbox
+// Package agentcli implements the zhiji-agent CLI that runs inside the sandbox
 // container. It communicates with the Agent Stub server on the host via HTTP.
 package agentcli
 

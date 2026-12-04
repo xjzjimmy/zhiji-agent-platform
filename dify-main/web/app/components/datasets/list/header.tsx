@@ -60,7 +60,7 @@ const DatasetListHeader = ({
   })
 
   return (
-    <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 bg-background-body px-8 pt-3.5 pb-2">
+    <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 bg-background-body px-4 pt-4 pb-3 sm:px-8">
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <TagFilter
           type="knowledge"

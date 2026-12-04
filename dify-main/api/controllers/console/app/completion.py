@@ -26,6 +26,8 @@ from controllers.console.app.error import (
     ProviderQuotaExceededError,
 )
 from controllers.console.app.wraps import get_app_model, with_session
+from controllers.console.explore.completion import ChatMessageExplorePayload
+from controllers.console.flask_admission import console_account_admission
 from controllers.console.wraps import (
     RBACPermission,
     account_initialization_required,
@@ -38,7 +40,8 @@ from controllers.console.wraps import (
     with_current_user_id,
 )
 from controllers.web.error import InvokeRateLimitError as InvokeRateLimitHttpError
-from core.app.entities.app_invoke_entities import InvokeFrom
+from core.app.apps.agent_app.errors import AgentAppNotPublishedError
+from core.app.entities.app_invoke_entities import InvokeFrom, workbench_task_owner
 from core.app.features.rate_limiting.rate_limit import RateLimitGenerator
 from core.errors.error import (
     ModelCurrentlyNotSupportError,
@@ -46,14 +49,18 @@ from core.errors.error import (
     QuotaExceededError,
 )
 from core.helper.trace_id_helper import get_external_trace_id
+from enums.account import TenantAccountRole
+from extensions.ext_application_services import application_services
 from graphon.model_runtime.errors.invoke import InvokeError
 from libs import helper
 from libs.external_api import error_responses
 from libs.helper import uuid_value
 from libs.login import login_required
+from machinery.context import RequestContext
 from models import Account
 from models.agent import AgentConfigDraftType
 from models.model import App, AppMode
+from repositories.app.agent_workbench import resolve_workbench_app
 from services.agent.errors import AgentNotFoundError
 from services.agent.roster_service import AgentRosterService
 from services.app_generate_service import AppGenerateService
@@ -308,6 +315,69 @@ class AgentChatMessageApi(Resource):
             app_model=app_model,
             agent_id=str(agent_id),
         )
+
+
+_WORKBENCH_ROLES = frozenset({TenantAccountRole.OWNER, TenantAccountRole.ADMIN, TenantAccountRole.EDITOR})
+_WORKBENCH_RUN_CHECKS = (
+    RBACCheck(RBACPermission.AGENT_LOG_MANAGE, AgentId()),
+    RBACCheck(RBACPermission.AGENT_TEST_AND_RUN, AgentId()),
+)
+
+
+@console_ns.route("/agent/<uuid:agent_id>/workbench/chat-messages")
+class AgentWorkbenchSendApi(Resource):
+    @console_ns.doc("send_agent_workbench_message")
+    @console_ns.expect(console_ns.models[ChatMessageExplorePayload.__name__])
+    @console_ns.response(200, "Published Agent message stream")
+    @console_account_admission(allowed_roles=_WORKBENCH_ROLES, rbac_checks=_WORKBENCH_RUN_CHECKS)
+    @with_current_user
+    @with_session
+    @model_validate(ChatMessageExplorePayload)
+    def post(
+        self,
+        payload: ChatMessageExplorePayload,
+        session: Session,
+        account: Account,
+        context: RequestContext,
+        agent_id: UUID,
+    ):
+        """Stream a published turn for the signed-in account, or reject a foreign conversation before generation."""
+        try:
+            app = resolve_workbench_app(
+                session, context, str(agent_id), payload.conversation_id, payload.parent_message_id
+            )
+        except services.errors.conversation.ConversationNotExistsError as exc:
+            raise NotFound("Conversation Not Exists.") from exc
+        try:
+            return _generate_chat_message_response(
+                session=session,
+                current_user=account,
+                app_model=app,
+                args=payload.model_dump(exclude_none=True),
+                streaming=True,
+                invoke_from=InvokeFrom.EXPLORE,
+            )
+        except AgentAppNotPublishedError as exc:
+            raise AppUnavailableError() from exc
+
+
+@console_ns.route("/agent/<uuid:agent_id>/workbench/chat-messages/<uuid:task_id>/stop")
+class AgentWorkbenchStopApi(Resource):
+    @console_ns.doc("stop_agent_workbench_message")
+    @console_ns.response(200, "Task stopped", console_ns.models[SimpleResultResponse.__name__])
+    @console_account_admission(allowed_roles=_WORKBENCH_ROLES, rbac_checks=_WORKBENCH_RUN_CHECKS)
+    @with_session(write=False)
+    def post(self, session: Session, context: RequestContext, agent_id: UUID, task_id: UUID):
+        """Stop a live task only when its workspace, Agent App and caller match the recorded stream owner."""
+        app = resolve_workbench_app(session, context, str(agent_id), None, None)
+        accepted = application_services().app_tasks.stop_task(
+            task_id=str(task_id),
+            invoke_from=InvokeFrom.EXPLORE,
+            user_id=workbench_task_owner(context.active_workspace_id, app.id, context.account_id),
+        )
+        if not accepted:
+            raise NotFound("Task not found.")
+        return SimpleResultResponse(result="success").model_dump(mode="json"), 200
 
 
 @console_ns.route("/agent/<uuid:agent_id>/build-chat/finalize")
@@ -565,6 +635,7 @@ def _generate_chat_message(
     app_model: App,
     args: dict[str, Any],
     streaming: bool,
+    invoke_from: InvokeFrom = InvokeFrom.DEBUGGER,
 ):
     try:
         return AppGenerateService.generate(
@@ -572,7 +643,7 @@ def _generate_chat_message(
             app_model=app_model,
             user=current_user,
             args=args,
-            invoke_from=InvokeFrom.DEBUGGER,
+            invoke_from=invoke_from,
             streaming=streaming,
         )
     except services.errors.conversation.ConversationNotExistsError as caught_error:
@@ -608,6 +679,7 @@ def _generate_chat_message_response(
     app_model: App,
     args: dict[str, Any],
     streaming: bool,
+    invoke_from: InvokeFrom = InvokeFrom.DEBUGGER,
 ):
     response = _generate_chat_message(
         session=session,
@@ -615,6 +687,7 @@ def _generate_chat_message_response(
         app_model=app_model,
         args=args,
         streaming=streaming,
+        invoke_from=invoke_from,
     )
     if AppMode.value_of(app_model.mode) == AppMode.AGENT and streaming:
         response = _raise_agent_stream_error_before_response(response)

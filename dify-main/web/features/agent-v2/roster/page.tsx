@@ -100,11 +100,14 @@ export default function RosterPage() {
 
   return (
     <div className="flex h-0 min-w-0 grow flex-col overflow-x-hidden overflow-y-auto overscroll-contain bg-background-body">
-      <div className="sticky top-0 z-10 shrink-0 bg-background-body px-2 pt-4 pb-2 sm:px-8">
-        <div className="flex h-6 min-w-0 items-center justify-between gap-2 sm:gap-4">
+      <div className="sticky top-0 z-10 shrink-0 bg-background-body px-4 pt-4 pb-3 sm:px-8 sm:pt-6">
+        <div className="flex min-w-0 items-center gap-3">
+          <span aria-hidden className="platform-page-icon">
+            <span className="i-ri-robot-2-line size-5" />
+          </span>
           <h1
             id={pageTitleId}
-            className="min-w-0 flex-1 truncate text-[18px]/[21.6px] font-semibold text-text-primary"
+            className="min-w-0 flex-1 truncate text-2xl font-semibold tracking-tight text-text-primary sm:text-[26px]"
             title={pageTitle}
           >
             {pageTitle}
@@ -125,7 +128,7 @@ export default function RosterPage() {
             />
           </a>
         </div>
-        <div className="mt-3.5">
+        <div className="mt-4">
           <RosterToolbar publicationCounts={publicationCounts} />
         </div>
       </div>

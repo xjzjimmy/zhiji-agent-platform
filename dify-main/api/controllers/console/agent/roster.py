@@ -67,6 +67,7 @@ from fields.agent_fields import (
     AgentLogSourceListResponse,
     AgentPublishedReferenceResponse,
     AgentRosterListResponse,
+    AgentSessionListResponse,
     AgentStatisticSummaryEnvelopeResponse,
 )
 from fields.api_key_fields import ApiKeyItem, ApiKeyList
@@ -93,7 +94,13 @@ from services.agent.errors import (
     InvalidComposerConfigError,
     PlaintextSecretNotAllowedError,
 )
-from services.agent.observability_contracts import AgentLogQuery, AgentObservabilityNotFoundError
+from services.agent.observability_contracts import (
+    AgentLogQuery,
+    AgentObservabilityNotFoundError,
+    AgentSessionFilters,
+    AgentSessionIdentity,
+    AgentSessionSource,
+)
 from services.agent.observability_contracts import AgentStatisticsQuery as AgentObservabilityStatisticsQuery
 from services.agent.roster_service import AgentRosterService
 from services.agent.version_store import (
@@ -183,6 +190,17 @@ class AgentAppPublishedReferenceResponse(BaseModel):
     app_icon_type: str | None = None
     app_icon: str | None = None
     app_icon_background: str | None = None
+
+
+class AgentSessionMessagesQuery(BaseModel):
+    page: int = Field(default=1, ge=1)
+    limit: int = Field(default=25, ge=1, le=100)
+
+
+class AgentSessionListQuery(AgentSessionMessagesQuery):
+    source: AgentSessionSource | None = None
+    identity: AgentSessionIdentity | None = None
+    keyword: str | None = Field(default=None, max_length=255)
 
 
 class AgentLogsQuery(BaseModel):
@@ -341,6 +359,8 @@ register_schema_models(
     AgentAppListQuery,
     AgentInviteOptionsQuery,
     AgentLogsQuery,
+    AgentSessionMessagesQuery,
+    AgentSessionListQuery,
     AgentStatisticsQuery,
     AgentIdPath,
     AppListQuery,
@@ -364,6 +384,7 @@ register_response_schema_models(
     AgentLogSourceListResponse,
     AgentPublishedReferenceResponse,
     AgentRosterListResponse,
+    AgentSessionListResponse,
     AgentStatisticSummaryEnvelopeResponse,
 )
 
@@ -894,6 +915,55 @@ def _agent_log_query() -> AgentLogQuery:
         start=query.start,
         end=query.end,
     )
+
+
+@console_ns.route("/agent/<uuid:agent_id>/sessions")
+class AgentSessionsApi(Resource):
+    @error_responses(AgentNotFoundError)
+    @console_ns.doc(params=query_params_from_model(AgentSessionListQuery))
+    @console_ns.response(HTTPStatus.OK, "Agent sessions", console_ns.models[AgentSessionListResponse.__name__])
+    @console_account_admission(
+        allowed_roles=frozenset({TenantAccountRole.OWNER, TenantAccountRole.ADMIN, TenantAccountRole.EDITOR}),
+        rbac_checks=[RBACCheck(RBACPermission.AGENT_LOG_MANAGE, AgentId())],
+    )
+    @model_validate(AgentSessionListQuery)
+    def get(self, req_data: AgentSessionListQuery, context: RequestContext, agent_id: UUID) -> dict[str, object]:
+        """List visible workbench and WebApp conversations for the admitted Agent."""
+        filters = AgentSessionFilters(
+            page=req_data.page,
+            limit=req_data.limit,
+            source=req_data.source,
+            identity=req_data.identity,
+            keyword=req_data.keyword,
+        )
+        try:
+            result = application_services().agent_observability.list_sessions(context, str(agent_id), filters)
+        except AgentObservabilityNotFoundError as exc:
+            raise AgentNotFoundError from exc
+        return dump_response(AgentSessionListResponse, result)
+
+
+@console_ns.route("/agent/<uuid:agent_id>/sessions/<uuid:conversation_id>/messages")
+class AgentSessionMessagesApi(Resource):
+    @error_responses(AgentNotFoundError)
+    @console_ns.doc(params=query_params_from_model(AgentSessionMessagesQuery))
+    @console_ns.response(HTTPStatus.OK, "Session history", console_ns.models[AgentLogMessageListResponse.__name__])
+    @console_account_admission(
+        allowed_roles=frozenset({TenantAccountRole.OWNER, TenantAccountRole.ADMIN, TenantAccountRole.EDITOR}),
+        rbac_checks=[RBACCheck(RBACPermission.AGENT_LOG_MANAGE, AgentId())],
+    )
+    @model_validate(AgentSessionMessagesQuery)
+    def get(
+        self, req_data: AgentSessionMessagesQuery, context: RequestContext, agent_id: UUID, conversation_id: UUID
+    ) -> dict[str, object]:
+        """Read messages without changing the session or marking it as read."""
+        try:
+            result = application_services().agent_observability.list_session_messages(
+                context, str(agent_id), str(conversation_id), page=req_data.page, limit=req_data.limit
+            )
+        except AgentObservabilityNotFoundError as exc:
+            raise AgentNotFoundError from exc
+        return dump_response(AgentLogMessageListResponse, result)
 
 
 @console_ns.route("/agent/<uuid:agent_id>/logs")
