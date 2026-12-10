@@ -1,4 +1,4 @@
-# Dify Agent runtime
+# 智己 Agent runtime
 
 Dify Agent hosts native Pydantic AI runs behind FastAPI. Implementations remain
 under `src/dify_agent`; there is no separate agent composition framework.
@@ -22,7 +22,7 @@ retirement and saves snapshots in the owning session.
 
 Registered production names are `agent_soul_prompt`, `workflow_node_job_prompt`,
 `workflow_user_prompt`, `agent_app_user_prompt`, `execution_context`, `runtime`,
-`shell`, `config`, `history`, `llm`, `tools`, `core_tools`, `knowledge`, `output`, `read_media`,
+`shell`, `config`, `history`, `llm`, `tools`, `core_tools`, `global_memory`, `knowledge`, `output`, `read_media`,
 plus `prompt` and `user_prompt` convenience names. HTTP input cannot supply an
 import path. Cross-module references live in Config, for example
 `execution_context`, `runtime`, and `shell`; the loader validates their targets
@@ -39,6 +39,11 @@ assembly and native Agent arguments. Knowledge eager results stay in the user
 role through a native model-request hook. Tool dispatch, instructions and
 capability hooks use native Pydantic AI interfaces.
 
+Published Agent workbench chats load the signed-in account's saved memory for the
+current workspace. The user can ask the Agent to remember or forget a note. Saved
+notes are available across conversations and Agents in that workspace. The runtime
+fetches the notes at the start of each run and uses them as temporary instructions.
+
 `read_media` attaches image, audio, video or document content only when the model
 explicitly calls it with a Dify `file` mapping or a workspace `path`. Tool media
 outputs expose copyable handles in text. The LLM config's `supported_modalities`
@@ -52,13 +57,13 @@ Only the latest four attachments remain active within a run; historical
 attachments become locator-bearing text when the next run loads history,
 including when the model or enabled modules change.
 
-The sandbox's installed `dify-agent` CLI can read the saved Agent Soul system
-prompt with `dify-agent config prompt pull [--to PATH]`. It writes UTF-8 text to
-`./.dify_conf/prompt.md` by default and prints the file's absolute path. The text
+The sandbox's installed `zhiji-agent` CLI can read the saved Agent Soul system
+prompt with `zhiji-agent config prompt pull [--to PATH]`. It writes UTF-8 text to
+`./.zhiji_conf/prompt.md` by default and prints the file's absolute path. The text
 includes raw, unexpanded mention markers; whitespace and line endings are preserved.
 The prompt is fetched separately and is not included in the config manifest.
 
-To persist an edit, use `dify-agent config prompt push [PATH|-]`. Omitting PATH
+To persist an edit, use `zhiji-agent config prompt push [PATH|-]`. Omitting PATH
 reads the default file; `-` reads stdin. Push fully replaces the prompt and prints
 `{"prompt": "saved text"}` as JSON. Empty text clears it. A missing file, invalid
 UTF-8, missing prompt field, or JSON null is an error. Local edits alone do not

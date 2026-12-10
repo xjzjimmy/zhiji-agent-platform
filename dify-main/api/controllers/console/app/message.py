@@ -81,6 +81,10 @@ class ChatMessagesQuery(BaseModel):
         return uuid_value(value)
 
 
+class AgentWorkbenchMessagesQuery(ChatMessagesQuery):
+    full_history: bool = Field(default=False, description="Return all matching messages in one response")
+
+
 class AppMessageFeedbackPayload(_MessageFeedbackPayloadBase):
     message_id: str = Field(..., description="Message ID")
 
@@ -103,6 +107,7 @@ class MessageInfiniteScrollPaginationResponse(ResponseModel):
 register_schema_models(
     console_ns,
     ChatMessagesQuery,
+    AgentWorkbenchMessagesQuery,
     AppMessageFeedbackPayload,
 )
 register_response_schema_models(
@@ -181,7 +186,7 @@ class AgentWorkbenchParametersApi(Resource):
 
 @console_ns.route("/agent/<uuid:agent_id>/workbench/messages")
 class AgentWorkbenchHistoryApi(Resource):
-    @console_ns.doc("list_agent_workbench_messages", params=query_params_from_model(ChatMessagesQuery))
+    @console_ns.doc("list_agent_workbench_messages", params=query_params_from_model(AgentWorkbenchMessagesQuery))
     @console_ns.response(
         HTTPStatus.OK, "Own messages", console_ns.models[MessageInfiniteScrollPaginationResponse.__name__]
     )
@@ -190,14 +195,14 @@ class AgentWorkbenchHistoryApi(Resource):
         rbac_checks=[RBACCheck(RBACPermission.AGENT_LOG_MANAGE, AgentId())],
     )
     @with_session(write=False)
-    @model_validate(ChatMessagesQuery)
-    def get(self, req_data: ChatMessagesQuery, session: Session, context: RequestContext, agent_id: UUID):
-        """Return one page of the admitted account's workbench history for the selected Agent."""
+    @model_validate(AgentWorkbenchMessagesQuery)
+    def get(self, req_data: AgentWorkbenchMessagesQuery, session: Session, context: RequestContext, agent_id: UUID):
+        """Return the admitted account's workbench history, with optional pagination."""
         try:
             app = resolve_workbench_app(session, context, str(agent_id), req_data.conversation_id, None)
         except ConversationNotExistsError as exc:
             raise NotFoundError("Conversation Not Exists.") from exc
-        return _list_chat_messages(args=req_data, context=context, app_id=app.id)
+        return _list_chat_messages(args=req_data, context=context, app_id=app.id, full_history=req_data.full_history)
 
 
 @console_ns.route("/apps/<uuid:app_id>/feedbacks")
@@ -355,7 +360,10 @@ class AgentMessageApi(Resource):
         return _get_message_detail(context=context, app_id=app_id, message_id=message_id)
 
 
-def _list_chat_messages(*, args: ChatMessagesQuery, context: RequestContext, app_id: str) -> dict[str, object]:
+def _list_chat_messages(
+    *, args: ChatMessagesQuery, context: RequestContext, app_id: str, full_history: bool = False
+) -> dict[str, object]:
+    """Serialize an admitted Console read; full history is selected only by the workbench route."""
     try:
         page = application_services().message_queries.get_console_page(
             app_id=app_id,
@@ -363,7 +371,7 @@ def _list_chat_messages(*, args: ChatMessagesQuery, context: RequestContext, app
             account_id=context.account_id,
             conversation_id=args.conversation_id,
             first_id=args.first_id,
-            limit=args.limit,
+            limit=None if full_history else args.limit,
         )
     except AppDefinitionUnavailableError as exc:
         raise AppUnavailableError() from exc

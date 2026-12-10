@@ -5070,6 +5070,7 @@ export type GetAgentByAgentIdWorkbenchMessagesData = {
     conversation_id: string
     first_id?: string
     limit?: number
+    full_history?: boolean
   }
   url: '/agent/{agent_id}/workbench/messages'
 }

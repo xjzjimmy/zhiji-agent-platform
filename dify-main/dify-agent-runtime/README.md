@@ -1,4 +1,4 @@
-# dify-agent-runtime
+# 智己沙盒运行时
 
 Go implementation of the shellctl server and runtime utilities.
 
@@ -16,15 +16,19 @@ internal/            - internal implementations
 
 ## Agent configuration prompt
 
-The sandbox's `dify-agent` CLI uses the authenticated Agent Stub connection:
+The sandbox's `zhiji-agent` CLI uses the authenticated Agent Stub connection:
 
 ```bash
-dify-agent config prompt pull                      # Save ./.dify_conf/prompt.md; print its absolute path
-dify-agent config prompt pull --to ./prompt.txt
-dify-agent config prompt push                      # Read ./.dify_conf/prompt.md; print saved prompt JSON
-dify-agent config prompt push ./prompt.txt
-printf '%s' 'New instructions' | dify-agent config prompt push -
+zhiji-agent config prompt pull                      # Save ./.zhiji_conf/prompt.md; print its absolute path
+zhiji-agent config prompt pull --to ./prompt.txt
+zhiji-agent config prompt push                      # Read ./.zhiji_conf/prompt.md; print saved prompt JSON
+zhiji-agent config prompt push ./prompt.txt
+printf '%s' 'New instructions' | zhiji-agent config prompt push -
 ```
+
+The previous `dify-agent` command remains an alias. Prompt and note pushes without
+an explicit path fall back to the corresponding file in `.dify_conf` if it is
+missing from `.zhiji_conf`.
 
 Pull and push preserve raw UTF-8 text, including mention markers, whitespace,
 and line endings. Empty input clears the prompt; a missing file is an error.
@@ -86,7 +90,7 @@ to off in the shared image, so E2B and Enterprise may omit a shellctl token.
 
 ## Help text generation
 
-Cli help can be generated and injected to dify-agent's system prompt.
+The generated CLI help is included in the agent's system prompt.
 
 ```sh
 make gen-cli-help

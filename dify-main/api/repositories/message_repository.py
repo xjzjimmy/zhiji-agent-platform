@@ -12,6 +12,7 @@ return detached data too; configuration selection stays in the query/service lay
 
 import json
 from copy import deepcopy
+from itertools import batched
 from typing import NamedTuple, cast
 
 from pydantic import JsonValue
@@ -22,7 +23,7 @@ from core.memory.token_buffer_memory import PreparedHistory, TokenBufferMemory
 from models import Account, App, AppModelConfig, Conversation, EndUser, Message, MessageFile
 from models.enums import FeedbackFromSource, FeedbackRating, InvokeFrom
 from models.model import AppMode, InstalledApp, MessageFeedback, load_annotation_reply_config
-from repositories.message_projection import snapshot_console_message, snapshot_message
+from repositories.message_projection import snapshot_console_message, snapshot_console_messages, snapshot_message
 from services.app_definition_query_service import AppDefinitionUnavailableError
 from services.entities.message_entities import (
     ConsoleMessageRecord,
@@ -104,9 +105,9 @@ class MessageRepository:
         account_id: str,
         conversation_id: str,
         first_id: str | None,
-        limit: int,
+        limit: int | None,
     ) -> MessagePage[MessageSource[ConsoleMessageRecord]]:
-        """Read Console history; Agent conversations remain account-owned."""
+        """Read admitted Console history; an unbounded request requires an owned Agent workbench conversation."""
         with self._session_factory() as session:
             app = self._require_page_app(
                 session, app_id=app_id, app_owner_tenant_id=app_owner_tenant_id, installed_app=None
@@ -120,6 +121,10 @@ class MessageRepository:
                 actor=actor if app.mode == AppMode.AGENT else None,
             )
             workbench = origin == InvokeFrom.EXPLORE and app.mode == AppMode.AGENT
+            if limit is None and not workbench:
+                raise ConversationNotExistsError(
+                    f"Conversation {conversation_id} is not an Agent workbench conversation"
+                )
             statement = self._page_statement(
                 session,
                 app_id=app_id,
@@ -127,6 +132,17 @@ class MessageRepository:
                 first_id=first_id,
                 use_id_tiebreaker=workbench,
             )
+            if limit is None:
+                messages = list(reversed(session.scalars(statement).all()))
+                return MessagePage(
+                    limit=len(messages),
+                    has_more=False,
+                    data=tuple(
+                        item
+                        for batch in batched(messages, 1_000, strict=False)
+                        for item in snapshot_console_messages(messages=batch, session=session)
+                    ),
+                )
             messages = list(session.scalars(statement.limit(limit + 1 if workbench else limit)))
             # Console's legacy has_more checks for a strictly older timestamp;
             # actor pages instead count the extra row, including timestamp ties.

@@ -7,7 +7,7 @@ import type {
 import type { InputForm } from '@/app/components/base/chat/chat/type'
 import type { ChatItemInTree, Inputs } from '@/app/components/base/chat/types'
 import { Button } from '@langgenius/dify-ui/button'
-import { queryOptions, useQuery } from '@tanstack/react-query'
+import { skipToken, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import Chat from '@/app/components/base/chat/chat'
@@ -29,21 +29,7 @@ type WorkbenchChatProps = {
   onConversationComplete?: (id: string) => void
 }
 
-async function loadHistory(agentId: string, conversationId: string, signal: AbortSignal) {
-  const pages: MessageDetailResponse[][] = []
-  let cursor: string | undefined
-  do {
-    const page = await consoleClient.agent.byAgentId.workbench.messages.get(
-      {
-        params: { agent_id: agentId },
-        query: { conversation_id: conversationId, first_id: cursor, limit: 100 },
-      },
-      { signal },
-    )
-    pages.push(page.data)
-    cursor = page.has_more ? page.data[0]?.id : undefined
-  } while (cursor)
-  const messages = pages.reverse().flat()
+function formatHistory({ data: messages }: { data: MessageDetailResponse[] }) {
   const inputs: Inputs = {}
   for (const [name, value] of Object.entries(messages.at(-1)?.inputs ?? {})) {
     if (
@@ -62,15 +48,14 @@ export function WorkbenchChat(props: WorkbenchChatProps) {
   // The parent remounts on explicit navigation. Assigning an ID to the first turn must preserve its stream.
   const [initialId] = useState(props.conversationId)
   const history = useQuery(
-    queryOptions({
-      queryKey: [
-        ...consoleQuery.agent.byAgentId.workbench.messages.get.key(),
-        props.agentId,
-        initialId,
-        'history',
-      ],
-      queryFn: ({ signal }) => loadHistory(props.agentId, initialId!, signal),
-      enabled: !!initialId,
+    consoleQuery.agent.byAgentId.workbench.messages.get.queryOptions({
+      input: initialId
+        ? {
+            params: { agent_id: props.agentId },
+            query: { conversation_id: initialId, full_history: true },
+          }
+        : skipToken,
+      select: formatHistory,
       refetchOnWindowFocus: false,
       gcTime: 0,
     }),

@@ -2,6 +2,7 @@
 
 from collections.abc import Sequence
 from dataclasses import replace
+from itertools import batched
 from typing import Protocol
 
 from pydantic import JsonValue
@@ -44,7 +45,7 @@ class MessageQueryStore(Protocol):
         account_id: str,
         conversation_id: str,
         first_id: str | None,
-        limit: int,
+        limit: int | None,
     ) -> MessagePage[MessageSource[ConsoleMessageRecord]]: ...
 
     def get_console_message(
@@ -117,9 +118,9 @@ class MessageQueryService:
         account_id: str,
         conversation_id: str,
         first_id: str | None,
-        limit: int,
+        limit: int | None,
     ) -> MessagePage[ConsoleMessageRecord]:
-        """Read Console logs, retaining account ownership for Agent conversations."""
+        """Read Console logs, retaining Agent account ownership. None reads full workbench history."""
         page = self._messages.get_console_message_page(
             app_id=app_id,
             app_owner_tenant_id=app_owner_tenant_id,
@@ -174,5 +175,9 @@ class MessageQueryService:
             )
             records.append(replace(source.record, inputs=files.inputs, answer=files.answer, message_files=files.files))
 
-        contents = self._extra_contents.get_by_message_ids([record.id for record in records])
+        contents = [
+            items
+            for batch in batched((record.id for record in records), 1_000, strict=False)
+            for items in self._extra_contents.get_by_message_ids(batch)
+        ]
         return tuple(replace(record, extra_contents=items) for record, items in zip(records, contents, strict=True))

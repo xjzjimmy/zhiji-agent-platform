@@ -40,4 +40,6 @@ becomes:
 
 Custom vector icons flow through this package and are consumed as `i-custom-*` classes. Keep bitmap images (including SVGs embedding raster images) in their owning feature asset directory and render them as images.
 
+The icons in `assets/vender/lucide/` come from `lucide-react@0.562.0`, the version used by the AI Native SecOps console. The directory includes the original Lucide and Feather license notices.
+
 When reviewing generated `icons.json` diffs, check that unrelated existing icon groups did not lose or change their intrinsic `width` and `height`. If a group is layout-sensitive, add it to `scripts/check-icon-dimensions.ts`.

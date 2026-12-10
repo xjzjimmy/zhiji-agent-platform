@@ -5250,6 +5250,7 @@ export const zGetAgentByAgentIdWorkbenchMessagesQuery = z.object({
   conversation_id: z.string(),
   first_id: z.string().optional(),
   limit: z.int().gte(1).lte(100).optional().default(20),
+  full_history: z.boolean().optional().default(false),
 })
 
 /**

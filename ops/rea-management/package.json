@@ -1,0 +1,10 @@
+{
+  "name": "zhiji-rea-management",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "rea-agents": "6.10.1"
+  }
+}
