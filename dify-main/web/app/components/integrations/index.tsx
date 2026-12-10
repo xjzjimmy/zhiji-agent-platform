@@ -346,7 +346,7 @@ export default function IntegrationsPage({
 
   return (
     <div
-      className="flex h-full min-h-0 w-full flex-1 flex-col bg-components-panel-bg max-md:h-auto max-md:min-h-full md:flex-row"
+      className="flex h-full min-h-0 w-full flex-1 flex-col max-md:h-auto max-md:min-h-full md:flex-row"
       style={sidebarWidthStyle}
     >
       {syncDocumentTitle && <IntegrationsDocumentTitle title={sectionTitle} />}

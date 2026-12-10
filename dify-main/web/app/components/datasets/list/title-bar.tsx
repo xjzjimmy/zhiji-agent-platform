@@ -30,12 +30,17 @@ export function KnowledgeListTitleBar({ apiReferenceUrl, className, viewSwitcher
   const [showExternalApiPanel, setShowExternalApiPanel] = useState(false)
 
   return (
-    <div className={cn('shrink-0 bg-background-body pt-4 focus-within:z-20', className)}>
-      <div className="flex min-h-6 w-full flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <h1 className="min-w-0 text-[18px]/[21.6px] font-semibold text-text-primary">
-            {t(($) => $.knowledge, { ns: 'dataset' })}
-          </h1>
+    <div className={cn('shrink-0 bg-background-body pt-4 focus-within:z-20 sm:pt-6', className)}>
+      <div className="flex w-full flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <span aria-hidden className="platform-page-icon">
+              <span className="i-ri-database-2-line size-5" />
+            </span>
+            <h1 className="min-w-0 text-2xl font-semibold tracking-tight text-text-primary sm:text-[26px]">
+              {t(($) => $.knowledge, { ns: 'dataset' })}
+            </h1>
+          </div>
           {viewSwitcher}
         </div>
         <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">

@@ -1194,6 +1194,9 @@ class Conversation(TypeBase):
     # ref: ConversationSource.
     from_end_user_id: Mapped[str | None] = mapped_column(StringUUID, default=None)
     from_account_id: Mapped[str | None] = mapped_column(StringUUID, default=None)
+    # Public and authenticated visits can share the same EndUser row. Record the verified
+    # passport state at creation; a missing value preserves uncertainty in historical records.
+    webapp_authenticated: Mapped[bool | None] = mapped_column(sa.Boolean, nullable=True, default=None)
     read_at: Mapped[datetime | None] = mapped_column(sa.DateTime, default=None)
     read_account_id: Mapped[str | None] = mapped_column(StringUUID, default=None)
     dialogue_count: Mapped[int] = mapped_column(default=0)

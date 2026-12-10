@@ -57,6 +57,7 @@ DIFY_RUNTIME_LAYER_ID = "runtime"
 DIFY_CONFIG_LAYER_ID = "config"
 DIFY_PLUGIN_TOOLS_LAYER_ID = "tools"
 DIFY_CORE_TOOLS_LAYER_ID = "core_tools"
+DIFY_GLOBAL_MEMORY_LAYER_ID = "global_memory"
 DIFY_KNOWLEDGE_BASE_LAYER_ID = "knowledge"
 DIFY_KNOWLEDGE_FS_LAYER_ID = "knowledge_fs"
 DIFY_SHELL_LAYER_ID = "shell"
@@ -294,7 +295,7 @@ class AgentBackendRunRequestBuilder:
         """Build an Agent App conversation-turn run request.
 
         Layer graph: optional Agent Soul system prompt → user prompt →
-        execution context → optional shell / config / history
+        execution context → optional global memory / shell / config / history
         (multi-turn) → LLM → read_media → optional plugin-direct tools / core-routed tools /
         knowledge search / structured output. Mirrors the
         workflow-node layer ordering minus the workflow-job / previous-node
@@ -329,6 +330,23 @@ class AgentBackendRunRequestBuilder:
                 ),
             ]
         )
+
+        execution = run_input.execution_context
+        if (
+            execution.agent_mode == "agent_app"
+            and execution.invoke_from == "explore"
+            and execution.user_from == "account"
+            and execution.user_id
+            and execution.conversation_id
+            and execution.agent_config_version_kind == "snapshot"
+            and run_input.agent_config_version_kind == "snapshot"
+        ):
+            layers.append(
+                RunLayerSpec(
+                    name=DIFY_GLOBAL_MEMORY_LAYER_ID,
+                    config={"execution_context": DIFY_EXECUTION_CONTEXT_LAYER_ID},
+                )
+            )
 
         include_shell = run_input.include_shell or run_input.config_layer_config is not None
         if include_shell:

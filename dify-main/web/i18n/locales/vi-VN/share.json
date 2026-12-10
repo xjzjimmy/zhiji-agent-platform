@@ -1,6 +1,6 @@
 {
   "appNotAccessible.description": "Hãy liên hệ với quản trị viên ứng dụng nếu bạn cần trợ giúp.",
-  "appNotAccessible.documentTitle": "Không thể truy cập ứng dụng · Dify",
+  "appNotAccessible.documentTitle": "Không thể truy cập ứng dụng · Zhiji",
   "appNotAccessible.ipAddress": "Địa chỉ IP của bạn là <ip>{{ip}}</ip>.",
   "appNotAccessible.title": "Ứng dụng này không tồn tại hoặc không thể truy cập từ mạng của bạn.",
   "chat.chatFormTip": "Cài đặt trò chuyện không thể được thay đổi sau khi cuộc trò chuyện đã bắt đầu.",

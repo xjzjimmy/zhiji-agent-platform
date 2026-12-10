@@ -37,7 +37,7 @@ export function SkillPlaceholderState({
   return (
     <section
       aria-labelledby="skill-placeholder-title"
-      className="relative col-span-full min-h-[calc(100vh-142px)] overflow-hidden"
+      className="relative col-span-full min-h-96 overflow-hidden"
       role={role}
     >
       <div

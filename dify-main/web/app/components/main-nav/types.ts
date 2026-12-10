@@ -10,5 +10,4 @@ export type MainNavItem = {
   label: string
   active: (pathname: string) => boolean
   icon: string
-  activeIcon: string
 }

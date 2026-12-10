@@ -58,9 +58,10 @@ export type FileUpload = {
   }
   allowed_file_types?: string[]
   allowed_file_extensions?: string[]
+  allowMixedFileTypes?: boolean
   allowed_file_upload_methods?: TransferMethod[]
   number_limits?: number
-  fileUploadConfig?: UploadConfig
+  fileUploadConfig?: Partial<UploadConfig>
   preview_config?: {
     mode?: PreviewMode
     file_type_list?: string[]

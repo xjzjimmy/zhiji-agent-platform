@@ -19,6 +19,7 @@ type OperationProps = {
   sendButtonLoading?: boolean
   disabled?: boolean
   theme?: Theme | null
+  sessionAppearance?: boolean
   ref?: Ref<HTMLDivElement>
 }
 const Operation: FC<OperationProps> = ({
@@ -32,12 +33,21 @@ const Operation: FC<OperationProps> = ({
   sendButtonLoading,
   disabled,
   theme,
+  sessionAppearance,
 }) => {
   const { t } = useTranslation(['common'])
 
   return (
     <div className={cn('flex shrink-0 items-center justify-end')}>
-      <div className="flex items-center ps-1" ref={ref}>
+      <div
+        className={cn(
+          'flex items-center',
+          sessionAppearance
+            ? '[--color-components-button-primary-bg-disabled:color-mix(in_srgb,var(--color-red-600)_40%,transparent)] [--color-components-button-primary-bg-hover:var(--color-red-700)] [--color-components-button-primary-bg:var(--color-red-600)] [--color-components-button-primary-text-disabled:white]'
+            : 'ps-1',
+        )}
+        ref={ref}
+      >
         <div className="flex items-center gap-1">
           {fileConfig?.enabled && (
             <FileUploaderInChatInput readonly={readonly} fileConfig={fileConfig} />
@@ -56,7 +66,11 @@ const Operation: FC<OperationProps> = ({
         </div>
         <Button
           aria-label={sendButtonLabel ? undefined : t(($) => $['operation.send'], { ns: 'common' })}
-          className={cn('ms-3 focus-visible:ring-inset', sendButtonLabel ? 'px-3' : 'w-8 px-0')}
+          className={cn(
+            'focus-visible:ring-inset',
+            sessionAppearance ? 'h-12 min-w-12 rounded-xl px-4 sm:min-w-16' : 'ms-3',
+            !sessionAppearance && (sendButtonLabel ? 'px-3' : 'w-8 px-0'),
+          )}
           variant="primary"
           disabled={readonly || disabled}
           loading={sendButtonLoading}
@@ -69,7 +83,15 @@ const Operation: FC<OperationProps> = ({
               : {}
           }
         >
-          {sendButtonLabel || <span className="i-ri-send-plane-2-fill size-4" aria-hidden="true" />}
+          {sendButtonLabel || (
+            <span
+              className={cn(
+                'size-4',
+                sessionAppearance ? 'i-custom-vender-lucide-send' : 'i-ri-send-plane-2-fill',
+              )}
+              aria-hidden
+            />
+          )}
         </Button>
       </div>
     </div>

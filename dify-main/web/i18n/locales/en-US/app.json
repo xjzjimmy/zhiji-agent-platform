@@ -49,7 +49,7 @@
   "filterEmpty.noApps": "No apps here",
   "firstEmpty.blankDescription": "Start with an empty canvas and build your app step by step.",
   "firstEmpty.importDescription": "Import an app package or DSL file to restore a shared or backed-up app.",
-  "firstEmpty.learnZhijiTitle": "Learn Zhiji from Template",
+  "firstEmpty.learnDifyTitle": "Learn Zhiji from Template",
   "firstEmpty.or": "Or",
   "firstEmpty.templateDescription": "Pick a ready-made app and customize it. The fastest way to see Zhiji in action.",
   "firstEmpty.title": "Build your first App",

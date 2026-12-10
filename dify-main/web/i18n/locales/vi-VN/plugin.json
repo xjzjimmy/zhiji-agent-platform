@@ -146,7 +146,7 @@
   "detailPanel.toolSelector.unsupportedContent2": "Nhấp để chuyển đổi phiên bản.",
   "detailPanel.toolSelector.unsupportedMCPTool": "Phiên bản plugin chiến lược đại lý được chọn hiện tại không hỗ trợ công cụ MCP.",
   "detailPanel.toolSelector.unsupportedTitle": "Hành động không được hỗ trợ",
-  "difyVersionNotCompatible": "Phiên bản Dify hiện tại không tương thích với plugin này, vui lòng nâng cấp lên phiên bản tối thiểu cần thiết: {{minimalDifyVersion}}",
+  "difyVersionNotCompatible": "Phiên bản Zhiji hiện tại không tương thích với plugin này, vui lòng nâng cấp lên phiên bản tối thiểu cần thiết: {{minimalDifyVersion}}",
   "endpointsEnabled": "{{num}} bộ điểm cuối được kích hoạt",
   "error.fetchReleasesError": "Không thể truy xuất bản phát hành. Vui lòng thử lại sau.",
   "error.inValidGitHubUrl": "URL GitHub không hợp lệ. Vui lòng nhập URL hợp lệ theo định dạng: https://github.com/owner/repo",

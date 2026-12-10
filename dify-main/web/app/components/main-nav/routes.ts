@@ -14,7 +14,6 @@ export type MainNavRouteConfig = {
   href: string;
   active: (pathname: string) => boolean;
   icon: string;
-  activeIcon: string;
   visibility: MainNavRouteVisibility;
   feature?: "agentV2" | "contacts" | "marketplace";
 } & ({ label: string; labelKey?: never } | { label?: never; labelKey: string });
@@ -55,8 +54,7 @@ export const MAIN_NAV_ROUTES = [
     href: "/",
     label: "首页",
     active: (path: string) => path === "/",
-    icon: "i-custom-vender-main-nav-home-v2",
-    activeIcon: "i-custom-vender-main-nav-home-v2-active",
+    icon: "i-custom-vender-lucide-house",
     visibility: VISIBLE_TO_ALL,
   },
   {
@@ -64,8 +62,7 @@ export const MAIN_NAV_ROUTES = [
     href: "/agents",
     label: "Agents",
     active: (path: string) => isPathUnderRoute(path, "/agents"),
-    icon: "i-custom-vender-main-nav-agent",
-    activeIcon: "i-custom-vender-main-nav-agent-active",
+    icon: "i-custom-vender-lucide-bot",
     visibility: VISIBLE_TO_ALL,
     feature: "agentV2",
   },
@@ -77,8 +74,7 @@ export const MAIN_NAV_ROUTES = [
       isPathUnderRoute(path, "/apps") ||
       isPathUnderRoute(path, "/app") ||
       isPathUnderRoute(path, "/snippets"),
-    icon: "i-custom-vender-main-nav-studio-v2",
-    activeIcon: "i-custom-vender-main-nav-studio-v2-active",
+    icon: "i-custom-vender-lucide-workflow",
     visibility: VISIBLE_TO_ALL,
   },
   {
@@ -86,8 +82,7 @@ export const MAIN_NAV_ROUTES = [
     href: "/datasets",
     labelKey: "menus.datasets",
     active: (path: string) => isPathUnderRoute(path, "/datasets"),
-    icon: "i-custom-vender-main-nav-knowledge-v2",
-    activeIcon: "i-custom-vender-main-nav-knowledge-v2-active",
+    icon: "i-custom-vender-lucide-library-big",
     visibility: VISIBLE_TO_ALL,
   },
   {
@@ -95,8 +90,7 @@ export const MAIN_NAV_ROUTES = [
     href: "/integrations/tools/mcp",
     label: "工具集",
     active: (path: string) => isPathUnderRoute(path, "/integrations/tools"),
-    icon: "i-custom-vender-main-nav-integrations-v2",
-    activeIcon: "i-custom-vender-main-nav-integrations-v2-active",
+    icon: "i-custom-vender-lucide-wrench",
     visibility: VISIBLE_TO_ALL,
   },
   {
@@ -104,8 +98,7 @@ export const MAIN_NAV_ROUTES = [
     href: "/skills",
     label: "Skills",
     active: (path: string) => isPathUnderRoute(path, "/skills"),
-    icon: "i-custom-vender-main-nav-skill",
-    activeIcon: "i-custom-vender-main-nav-skill-active",
+    icon: "i-custom-vender-lucide-book-open",
     visibility: SKILL_ENABLED_FOR_WORKSPACE,
   },
   {
@@ -114,8 +107,7 @@ export const MAIN_NAV_ROUTES = [
     label: "模型供应商",
     active: (path: string) =>
       isPathUnderRoute(path, "/integrations/model-provider"),
-    icon: "i-ri-cpu-line",
-    activeIcon: "i-ri-cpu-fill",
+    icon: "i-custom-vender-lucide-brain",
     visibility: VISIBLE_TO_ALL,
   },
   {
@@ -123,17 +115,24 @@ export const MAIN_NAV_ROUTES = [
     href: "/platform",
     label: "开放接入",
     active: (path: string) => isPathUnderRoute(path, "/platform"),
-    icon: "i-custom-vender-main-nav-integrations-v2",
-    activeIcon: "i-custom-vender-main-nav-integrations-v2-active",
+    icon: "i-custom-vender-lucide-link-2",
     visibility: VISIBLE_TO_ALL,
+  },
+  {
+    key: "sessions",
+    href: "/sessions",
+    label: "会话管理",
+    active: (path: string) => isPathUnderRoute(path, "/sessions"),
+    icon: "i-custom-vender-lucide-message-square",
+    visibility: VISIBLE_TO_ALL,
+    feature: "agentV2",
   },
   {
     key: "task-center",
     href: "/task-center",
     label: "任务中心",
     active: (path: string) => isPathUnderRoute(path, "/task-center"),
-    icon: "i-ri-task-line",
-    activeIcon: "i-ri-task-fill",
+    icon: "i-custom-vender-lucide-list-todo",
     visibility: VISIBLE_TO_ALL,
   },
 ] as const satisfies readonly MainNavRouteConfig[];

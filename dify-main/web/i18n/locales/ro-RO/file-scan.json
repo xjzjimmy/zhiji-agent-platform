@@ -7,7 +7,7 @@
   "dialog.endpoint": "Endpoint (opțional)",
   "dialog.endpointDescription": "Doar pentru o instanță Cloudmersive privată. Trebuie să fie un URL HTTPS.",
   "dialog.endpointUrl": "URL endpoint",
-  "dialog.endpointUrlDescription": "Dify trimite fiecare fișier la această adresă și așteaptă un verdict. Consultați documentația de ajutor pentru formatul cererii.",
+  "dialog.endpointUrlDescription": "Zhiji trimite fiecare fișier la această adresă și așteaptă un verdict. Consultați documentația de ajutor pentru formatul cererii.",
   "dialog.endpointUrlInvalid": "Introduceți o adresă validă care începe cu http:// sau https://.",
   "dialog.getApiKey": "Obțineți cheia API de la {{vendor}}",
   "dialog.name": "Nume",

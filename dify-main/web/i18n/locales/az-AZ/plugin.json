@@ -146,7 +146,7 @@
   "detailPanel.toolSelector.unsupportedContent2": "Versiyanı dəyişmək üçün klikləyin.",
   "detailPanel.toolSelector.unsupportedMCPTool": "Hazırda seçilmiş agent strategiyası inteqrasiyasının versiyası MCP alətlərini dəstəkləmir.",
   "detailPanel.toolSelector.unsupportedTitle": "Dəstəklənməyən əməliyyat",
-  "difyVersionNotCompatible": "Cari Dify versiyası bu inteqrasiya ilə uyğun deyil. Ən azı {{minimalDifyVersion}} versiyasına yeniləyin.",
+  "difyVersionNotCompatible": "Cari Zhiji versiyası bu inteqrasiya ilə uyğun deyil. Ən azı {{minimalDifyVersion}} versiyasına yeniləyin.",
   "endpointsEnabled": "{{num}} son nöqtə aktivləşdirilib",
   "error.fetchReleasesError": "Buraxılışları əldə etmək mümkün olmadı. Daha sonra yenidən cəhd edin.",
   "error.inValidGitHubUrl": "Etibarsız GitHub URL-i. Bu formatda etibarlı URL daxil edin: https://github.com/owner/repo",

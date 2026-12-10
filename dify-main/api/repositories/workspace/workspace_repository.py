@@ -636,12 +636,29 @@ class WorkspaceRepository(
         self, *, workspace_id: str, account_id: str, changes: WorkspaceCustomConfig
     ) -> WorkspaceSnapshot:
         with self._session_factory.begin() as session:
-            tenant = session.get(Tenant, workspace_id)
+            tenant = session.get(Tenant, workspace_id, with_for_update=True)
             if tenant is None:
                 raise WorkspaceNotFoundError()
             snapshot = self._account_snapshot(session, tenant, account_id)
             tenant.custom_config_dict = {
+                **tenant.custom_config_dict,
                 "remove_webapp_brand": changes.remove_webapp_brand,
                 "replace_webapp_logo": changes.replace_webapp_logo,
             }
             return replace(snapshot, custom_config=changes)
+
+    def url_import_origins(self, workspace_id: str) -> tuple[str, ...]:
+        """Read the approved file origins for a previously authorized active workspace."""
+        with self._session_factory() as session:
+            tenant = session.get(Tenant, workspace_id)
+            if tenant is None or tenant.status != TenantStatus.NORMAL:
+                return ()
+            return tuple(tenant.custom_config_dict.get("url_import_origins", ()))
+
+    def replace_url_import_origins(self, workspace_id: str, origins: tuple[str, ...]) -> None:
+        """Atomically replace approved file origins for an authorized active workspace."""
+        with self._session_factory.begin() as session:
+            tenant = session.get(Tenant, workspace_id, with_for_update=True)
+            if tenant is None or tenant.status != TenantStatus.NORMAL:
+                raise WorkspaceNotFoundError()
+            tenant.custom_config_dict = {**tenant.custom_config_dict, "url_import_origins": list(origins)}

@@ -12,6 +12,7 @@ return detached data too; configuration selection stays in the query/service lay
 
 import json
 from copy import deepcopy
+from itertools import batched
 from typing import NamedTuple, cast
 
 from pydantic import JsonValue
@@ -20,9 +21,9 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from core.memory.token_buffer_memory import PreparedHistory, TokenBufferMemory
 from models import Account, App, AppModelConfig, Conversation, EndUser, Message, MessageFile
-from models.enums import FeedbackFromSource, FeedbackRating
+from models.enums import FeedbackFromSource, FeedbackRating, InvokeFrom
 from models.model import AppMode, InstalledApp, MessageFeedback, load_annotation_reply_config
-from repositories.message_projection import snapshot_console_message, snapshot_message
+from repositories.message_projection import snapshot_console_message, snapshot_console_messages, snapshot_message
 from services.app_definition_query_service import AppDefinitionUnavailableError
 from services.entities.message_entities import (
     ConsoleMessageRecord,
@@ -104,41 +105,61 @@ class MessageRepository:
         account_id: str,
         conversation_id: str,
         first_id: str | None,
-        limit: int,
+        limit: int | None,
     ) -> MessagePage[MessageSource[ConsoleMessageRecord]]:
-        """Read Console history; Agent conversations remain account-owned."""
+        """Read admitted Console history; an unbounded request requires an owned Agent workbench conversation."""
         with self._session_factory() as session:
             app = self._require_page_app(
                 session, app_id=app_id, app_owner_tenant_id=app_owner_tenant_id, installed_app=None
             )
             actor = MessageAccount(account_id=account_id)
             self._require_page_actor(session, app_id=app_id, tenant_id=app_owner_tenant_id, actor=actor)
-            self._require_page_conversation(
+            origin = self._require_page_conversation(
                 session,
                 app_id=app_id,
                 conversation_id=conversation_id,
                 actor=actor if app.mode == AppMode.AGENT else None,
             )
+            workbench = origin == InvokeFrom.EXPLORE and app.mode == AppMode.AGENT
+            if limit is None and not workbench:
+                raise ConversationNotExistsError(
+                    f"Conversation {conversation_id} is not an Agent workbench conversation"
+                )
             statement = self._page_statement(
                 session,
                 app_id=app_id,
                 conversation_id=conversation_id,
                 first_id=first_id,
-                use_id_tiebreaker=False,
+                use_id_tiebreaker=workbench,
             )
-            messages = list(session.scalars(statement.limit(limit)))
+            if limit is None:
+                messages = list(reversed(session.scalars(statement).all()))
+                return MessagePage(
+                    limit=len(messages),
+                    has_more=False,
+                    data=tuple(
+                        item
+                        for batch in batched(messages, 1_000, strict=False)
+                        for item in snapshot_console_messages(messages=batch, session=session)
+                    ),
+                )
+            messages = list(session.scalars(statement.limit(limit + 1 if workbench else limit)))
             # Console's legacy has_more checks for a strictly older timestamp;
             # actor pages instead count the extra row, including timestamp ties.
-            has_more = bool(
-                len(messages) == limit
-                and messages
-                and session.scalar(select(statement.where(Message.created_at < messages[-1].created_at).exists()))
+            has_more = (
+                len(messages) > limit
+                if workbench
+                else bool(
+                    len(messages) == limit
+                    and messages
+                    and session.scalar(select(statement.where(Message.created_at < messages[-1].created_at).exists()))
+                )
             )
             return MessagePage(
                 limit=limit,
                 has_more=has_more,
                 data=tuple(
-                    snapshot_console_message(message=message, session=session) for message in reversed(messages)
+                    snapshot_console_message(message=message, session=session) for message in reversed(messages[:limit])
                 ),
             )
 
@@ -208,8 +229,10 @@ class MessageRepository:
     @staticmethod
     def _require_page_conversation(
         session: Session, *, app_id: str, conversation_id: str, actor: MessageActor | None
-    ) -> None:
-        statement = select(Conversation.id).where(Conversation.id == conversation_id, Conversation.app_id == app_id)
+    ) -> InvokeFrom | None:
+        statement = select(Conversation.invoke_from).where(
+            Conversation.id == conversation_id, Conversation.app_id == app_id
+        )
         if actor is not None:
             statement = statement.where(
                 Conversation.from_source == ("console" if isinstance(actor, MessageAccount) else "api"),
@@ -217,8 +240,10 @@ class MessageRepository:
                 Conversation.from_end_user_id == (None if isinstance(actor, MessageAccount) else actor.end_user_id),
                 Conversation.is_deleted.is_(False),
             )
-        if session.scalar(statement) is None:
+        row = session.execute(statement).one_or_none()
+        if row is None:
             raise ConversationNotExistsError(f"Conversation {conversation_id} is unavailable for this app and actor")
+        return row[0]
 
     @staticmethod
     def _page_statement(

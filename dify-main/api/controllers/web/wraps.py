@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 from functools import wraps
 from typing import Concatenate
 
-from flask import request
+from flask import g, request
 from flask_restx import Resource
 from werkzeug.exceptions import NotFound, Unauthorized
 
@@ -93,6 +93,7 @@ def decode_jwt_token(app_code: str | None = None, user_id: str | None = None) ->
         _validate_webapp_token(decoded, app_web_auth_enabled, webapp_auth_enabled)
         _validate_user_accessibility(decoded, app_code, app_web_auth_enabled, webapp_auth_enabled, webapp_settings)
 
+        g.webapp_authenticated = app_web_auth_enabled
         return app_model, end_user
     except Unauthorized as e:
         if webapp_auth_enabled:

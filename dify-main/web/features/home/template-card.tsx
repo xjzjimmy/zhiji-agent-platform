@@ -54,14 +54,15 @@ export function TemplateCard({ app, canCreate, onCreate, onTry }: TemplateCardPr
   return (
     <li
       className={cn(
-        'group relative isolate col-span-1 flex h-35.5 flex-col overflow-hidden rounded-xl border-[0.5px] border-components-panel-border bg-components-panel-on-panel-item-bg pb-3 text-start shadow-xs shadow-shadow-shadow-3',
-        isClickable && 'cursor-pointer',
+        'group relative isolate col-span-1 flex h-35.5 flex-col overflow-hidden rounded-2xl border border-components-card-border bg-components-card-bg pb-3 text-start shadow-xs shadow-shadow-shadow-3',
+        isClickable &&
+          'cursor-pointer transition-colors hover:border-divider-deep motion-reduce:transition-none',
       )}
     >
       {isClickable && (
         <button
           type="button"
-          className="absolute inset-0 z-10 cursor-pointer appearance-none rounded-xl border-0 bg-transparent p-0 outline-hidden focus-visible:inset-ring-2 focus-visible:inset-ring-state-accent-solid"
+          className="absolute inset-0 z-10 cursor-pointer appearance-none rounded-2xl border-0 bg-transparent p-0 outline-hidden focus-visible:inset-ring-2 focus-visible:inset-ring-state-accent-solid"
           aria-labelledby={nameId}
           aria-describedby={
             app.description ? `${actionDescriptionId} ${descriptionId}` : actionDescriptionId

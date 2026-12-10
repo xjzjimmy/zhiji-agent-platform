@@ -28,6 +28,7 @@
 @import '../components/base/badge/index.css';
 @import '../components/base/premium-badge/index.css';
 @import './glass-surface.css';
+@import './platform-console.css';
 
 /* ---------- JS plugins ------------------------------------------------ */
 @plugin './plugins/icons.ts';

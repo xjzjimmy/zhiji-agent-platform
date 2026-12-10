@@ -145,6 +145,7 @@ def _build_ssrf_client(verify: bool) -> httpx.Client:
     if dify_config.SSRF_PROXY_HTTP_URL and dify_config.SSRF_PROXY_HTTPS_URL:
         return httpx.Client(
             mounts=_create_proxy_mounts(verify=verify),
+            trust_env=False,
             verify=verify,
             limits=_SSRF_CLIENT_LIMITS,
             cookies=_SendScopedCookieJar(),

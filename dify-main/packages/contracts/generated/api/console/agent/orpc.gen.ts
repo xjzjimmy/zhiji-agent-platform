@@ -132,6 +132,12 @@ import {
   zGetAgentByAgentIdSandboxPath,
   zGetAgentByAgentIdSandboxQuery,
   zGetAgentByAgentIdSandboxResponse,
+  zGetAgentByAgentIdSessionsByConversationIdMessagesPath,
+  zGetAgentByAgentIdSessionsByConversationIdMessagesQuery,
+  zGetAgentByAgentIdSessionsByConversationIdMessagesResponse,
+  zGetAgentByAgentIdSessionsPath,
+  zGetAgentByAgentIdSessionsQuery,
+  zGetAgentByAgentIdSessionsResponse,
   zGetAgentByAgentIdStatisticsSummaryPath,
   zGetAgentByAgentIdStatisticsSummaryQuery,
   zGetAgentByAgentIdStatisticsSummaryResponse,
@@ -153,6 +159,11 @@ import {
   zGetAgentByAgentIdVersionsByVersionIdResponse,
   zGetAgentByAgentIdVersionsPath,
   zGetAgentByAgentIdVersionsResponse,
+  zGetAgentByAgentIdWorkbenchMessagesPath,
+  zGetAgentByAgentIdWorkbenchMessagesQuery,
+  zGetAgentByAgentIdWorkbenchMessagesResponse,
+  zGetAgentByAgentIdWorkbenchParametersPath,
+  zGetAgentByAgentIdWorkbenchParametersResponse,
   zGetAgentInviteOptionsQuery,
   zGetAgentInviteOptionsResponse,
   zGetAgentQuery,
@@ -225,6 +236,11 @@ import {
   zPostAgentByAgentIdTraceRunsByMessageIdRetryResponse,
   zPostAgentByAgentIdVersionsByVersionIdRestorePath,
   zPostAgentByAgentIdVersionsByVersionIdRestoreResponse,
+  zPostAgentByAgentIdWorkbenchChatMessagesBody,
+  zPostAgentByAgentIdWorkbenchChatMessagesByTaskIdStopPath,
+  zPostAgentByAgentIdWorkbenchChatMessagesByTaskIdStopResponse,
+  zPostAgentByAgentIdWorkbenchChatMessagesPath,
+  zPostAgentByAgentIdWorkbenchChatMessagesResponse,
   zPostAgentResponse,
   zPutAgentByAgentIdBody,
   zPutAgentByAgentIdBuildDraftBody,
@@ -1396,9 +1412,64 @@ export const sandbox = {
 }
 
 /**
- * Return Agent monitoring data using the admitted account's timezone
+ * Read messages without changing the session or marking it as read
  */
 export const get27 = oc
+  .route({
+    inputStructure: 'detailed',
+    method: 'GET',
+    operationId: 'getAgentByAgentIdSessionsByConversationIdMessages',
+    path: '/agent/{agent_id}/sessions/{conversation_id}/messages',
+    summary: 'Read messages without changing the session or marking it as read',
+    tags: ['console'],
+  })
+  .input(
+    z.object({
+      params: zGetAgentByAgentIdSessionsByConversationIdMessagesPath,
+      query: zGetAgentByAgentIdSessionsByConversationIdMessagesQuery.optional(),
+    }),
+  )
+  .output(zGetAgentByAgentIdSessionsByConversationIdMessagesResponse)
+  .errors({ agent_not_found_error: { status: 404, data: zAgentNotFoundError } })
+
+export const messages3 = {
+  get: get27,
+}
+
+export const byConversationId2 = {
+  messages: messages3,
+}
+
+/**
+ * List visible workbench and WebApp conversations for the admitted Agent
+ */
+export const get28 = oc
+  .route({
+    inputStructure: 'detailed',
+    method: 'GET',
+    operationId: 'getAgentByAgentIdSessions',
+    path: '/agent/{agent_id}/sessions',
+    summary: 'List visible workbench and WebApp conversations for the admitted Agent',
+    tags: ['console'],
+  })
+  .input(
+    z.object({
+      params: zGetAgentByAgentIdSessionsPath,
+      query: zGetAgentByAgentIdSessionsQuery.optional(),
+    }),
+  )
+  .output(zGetAgentByAgentIdSessionsResponse)
+  .errors({ agent_not_found_error: { status: 404, data: zAgentNotFoundError } })
+
+export const sessions = {
+  get: get28,
+  byConversationId: byConversationId2,
+}
+
+/**
+ * Return Agent monitoring data using the admitted account's timezone
+ */
+export const get29 = oc
   .route({
     inputStructure: 'detailed',
     method: 'GET',
@@ -1417,7 +1488,7 @@ export const get27 = oc
   .errors({ agent_not_found_error: { status: 404, data: zAgentNotFoundError } })
 
 export const summary = {
-  get: get27,
+  get: get29,
 }
 
 export const statistics = {
@@ -1427,7 +1498,7 @@ export const statistics = {
 /**
  * Get available TTS voices for an Agent and language
  */
-export const get28 = oc
+export const get30 = oc
   .route({
     description: 'Get available TTS voices for an Agent and language',
     inputStructure: 'detailed',
@@ -1452,7 +1523,7 @@ export const get28 = oc
   })
 
 export const voices = {
-  get: get28,
+  get: get30,
 }
 
 /**
@@ -1492,7 +1563,7 @@ export const textToAudio = {
   voices,
 }
 
-export const get29 = oc
+export const get31 = oc
   .route({
     inputStructure: 'detailed',
     method: 'GET',
@@ -1523,11 +1594,11 @@ export const post19 = oc
   })
 
 export const trace = {
-  get: get29,
+  get: get31,
   post: post19,
 }
 
-export const get30 = oc
+export const get32 = oc
   .route({
     inputStructure: 'detailed',
     method: 'GET',
@@ -1548,7 +1619,7 @@ export const get30 = oc
   })
 
 export const traceCapabilities = {
-  get: get30,
+  get: get32,
 }
 
 export const delete5 = oc
@@ -1574,7 +1645,7 @@ export const delete5 = oc
     unsupported_tracing_provider: { status: 400, data: zUnsupportedTracingProviderError },
   })
 
-export const get31 = oc
+export const get33 = oc
   .route({
     inputStructure: 'detailed',
     method: 'GET',
@@ -1656,7 +1727,7 @@ export const post20 = oc
 
 export const traceConfig = {
   delete: delete5,
-  get: get31,
+  get: get33,
   patch,
   post: post20,
 }
@@ -1693,7 +1764,7 @@ export const retry = {
   post: post21,
 }
 
-export const get32 = oc
+export const get34 = oc
   .route({
     inputStructure: 'detailed',
     method: 'GET',
@@ -1714,7 +1785,7 @@ export const get32 = oc
   })
 
 export const byMessageId3 = {
-  get: get32,
+  get: get34,
   retry,
 }
 
@@ -1741,7 +1812,7 @@ export const restore = {
   post: post22,
 }
 
-export const get33 = oc
+export const get35 = oc
   .route({
     inputStructure: 'detailed',
     method: 'GET',
@@ -1757,11 +1828,11 @@ export const get33 = oc
   })
 
 export const byVersionId = {
-  get: get33,
+  get: get35,
   restore,
 }
 
-export const get34 = oc
+export const get36 = oc
   .route({
     inputStructure: 'detailed',
     method: 'GET',
@@ -1774,8 +1845,107 @@ export const get34 = oc
   .errors({ agent_not_found_error: { status: 404, data: zAgentNotFoundError } })
 
 export const versions = {
-  get: get34,
+  get: get36,
   byVersionId,
+}
+
+/**
+ * Stop a live task only when its workspace, Agent App and caller match the recorded stream owner
+ */
+export const post23 = oc
+  .route({
+    inputStructure: 'detailed',
+    method: 'POST',
+    operationId: 'postAgentByAgentIdWorkbenchChatMessagesByTaskIdStop',
+    path: '/agent/{agent_id}/workbench/chat-messages/{task_id}/stop',
+    summary:
+      'Stop a live task only when its workspace, Agent App and caller match the recorded stream owner',
+    tags: ['console'],
+  })
+  .input(z.object({ params: zPostAgentByAgentIdWorkbenchChatMessagesByTaskIdStopPath }))
+  .output(zPostAgentByAgentIdWorkbenchChatMessagesByTaskIdStopResponse)
+
+export const stop2 = {
+  post: post23,
+}
+
+export const byTaskId2 = {
+  stop: stop2,
+}
+
+/**
+ * Stream a published turn for the signed-in account, or reject a foreign conversation before generation
+ */
+export const post24 = oc
+  .route({
+    inputStructure: 'detailed',
+    method: 'POST',
+    operationId: 'postAgentByAgentIdWorkbenchChatMessages',
+    path: '/agent/{agent_id}/workbench/chat-messages',
+    summary:
+      'Stream a published turn for the signed-in account, or reject a foreign conversation before generation',
+    tags: ['console'],
+  })
+  .input(
+    z.object({
+      body: zPostAgentByAgentIdWorkbenchChatMessagesBody,
+      params: zPostAgentByAgentIdWorkbenchChatMessagesPath,
+    }),
+  )
+  .output(zPostAgentByAgentIdWorkbenchChatMessagesResponse)
+
+export const chatMessages2 = {
+  post: post24,
+  byTaskId: byTaskId2,
+}
+
+/**
+ * Return one page of the admitted account's workbench history for the selected Agent
+ */
+export const get37 = oc
+  .route({
+    inputStructure: 'detailed',
+    method: 'GET',
+    operationId: 'getAgentByAgentIdWorkbenchMessages',
+    path: '/agent/{agent_id}/workbench/messages',
+    summary: "Return one page of the admitted account's workbench history for the selected Agent",
+    tags: ['console'],
+  })
+  .input(
+    z.object({
+      params: zGetAgentByAgentIdWorkbenchMessagesPath,
+      query: zGetAgentByAgentIdWorkbenchMessagesQuery,
+    }),
+  )
+  .output(zGetAgentByAgentIdWorkbenchMessagesResponse)
+
+export const messages4 = {
+  get: get37,
+}
+
+/**
+ * Return user-facing fields from the admitted Agent's published snapshot
+ */
+export const get38 = oc
+  .route({
+    inputStructure: 'detailed',
+    method: 'GET',
+    operationId: 'getAgentByAgentIdWorkbenchParameters',
+    path: '/agent/{agent_id}/workbench/parameters',
+    summary: "Return user-facing fields from the admitted Agent's published snapshot",
+    tags: ['console'],
+  })
+  .input(z.object({ params: zGetAgentByAgentIdWorkbenchParametersPath }))
+  .output(zGetAgentByAgentIdWorkbenchParametersResponse)
+
+export const parameters = {
+  get: get38,
+}
+
+export const workbench = {
+  chatMessages: chatMessages2,
+  messages: messages4,
+  parameters,
 }
 
 /**
@@ -1798,7 +1968,7 @@ export const delete6 = oc
 /**
  * Return the admitted Agent's detail and its Build conversation
  */
-export const get35 = oc
+export const get39 = oc
   .route({
     inputStructure: 'detailed',
     method: 'GET',
@@ -1832,7 +2002,7 @@ export const put3 = oc
 
 export const byAgentId = {
   delete: delete6,
-  get: get35,
+  get: get39,
   put: put3,
   apiAccess,
   apiEnable,
@@ -1853,6 +2023,7 @@ export const byAgentId = {
   publish,
   referencingWorkflows,
   sandbox,
+  sessions,
   statistics,
   textToAudio,
   trace,
@@ -1860,9 +2031,10 @@ export const byAgentId = {
   traceConfig,
   traceRuns,
   versions,
+  workbench,
 }
 
-export const get36 = oc
+export const get40 = oc
   .route({
     inputStructure: 'detailed',
     method: 'GET',
@@ -1874,7 +2046,7 @@ export const get36 = oc
   .output(zGetAgentResponse)
   .errors({ agent_not_found_error: { status: 404, data: zAgentNotFoundError } })
 
-export const post23 = oc
+export const post25 = oc
   .route({
     inputStructure: 'detailed',
     method: 'POST',
@@ -1891,8 +2063,8 @@ export const post23 = oc
   })
 
 export const agent = {
-  get: get36,
-  post: post23,
+  get: get40,
+  post: post25,
   inviteOptions,
   byAgentId,
 }

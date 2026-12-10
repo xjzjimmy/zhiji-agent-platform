@@ -4,13 +4,15 @@ from uuid import UUID
 
 from flask_restx import Resource
 from pydantic import BaseModel, Field, field_validator
+from sqlalchemy.orm import Session
 
 from controllers.common.controller_schemas import MessageFeedbackPayload as _MessageFeedbackPayloadBase
 from controllers.common.errors import InternalServerError as InternalServerHTTPError
 from controllers.common.errors import MessageFeedbackRatingRequiredError, NotFoundError, UnauthorizedError
-from controllers.common.fields import SimpleResultResponse
+from controllers.common.fields import Parameters, SimpleResultResponse
 from controllers.common.rbac import AgentId, PlainApp, RBACCheck
 from controllers.common.schema import query_params_from_model, register_response_schema_models, register_schema_models
+from controllers.common.session import with_session
 from controllers.console import console_ns
 from controllers.console.app.error import (
     AppNotFoundError,
@@ -41,6 +43,7 @@ from libs.helper import dump_response, uuid_value
 from machinery.context import RequestContext
 from models.enums import FeedbackRating
 from models.model import AppMode
+from repositories.app.agent_workbench import resolve_workbench_app
 from services.agent.errors import AgentNotFoundError, AgentVersionNotFoundError
 from services.app.agent_app_contracts import AgentAppNotFoundError
 from services.app.console_service import ConsoleAppNotFoundError
@@ -78,6 +81,10 @@ class ChatMessagesQuery(BaseModel):
         return uuid_value(value)
 
 
+class AgentWorkbenchMessagesQuery(ChatMessagesQuery):
+    full_history: bool = Field(default=False, description="Return all matching messages in one response")
+
+
 class AppMessageFeedbackPayload(_MessageFeedbackPayloadBase):
     message_id: str = Field(..., description="Message ID")
 
@@ -100,11 +107,13 @@ class MessageInfiniteScrollPaginationResponse(ResponseModel):
 register_schema_models(
     console_ns,
     ChatMessagesQuery,
+    AgentWorkbenchMessagesQuery,
     AppMessageFeedbackPayload,
 )
 register_response_schema_models(
     console_ns,
     SuggestedQuestionsResponse,
+    Parameters,
     MessageDetailResponse,
     MessageInfiniteScrollPaginationResponse,
     SimpleResultResponse,
@@ -154,6 +163,46 @@ class AgentChatMessageListApi(Resource):
         except AgentAppNotFoundError as exc:
             raise AgentNotFoundError() from exc
         return _list_chat_messages(args=req_data, context=context, app_id=app_id)
+
+
+@console_ns.route("/agent/<uuid:agent_id>/workbench/parameters")
+class AgentWorkbenchParametersApi(Resource):
+    @console_ns.doc("get_agent_workbench_parameters")
+    @console_ns.response(HTTPStatus.OK, "Published chat parameters", console_ns.models[Parameters.__name__])
+    @console_account_admission(
+        allowed_roles=frozenset({TenantAccountRole.OWNER, TenantAccountRole.ADMIN, TenantAccountRole.EDITOR}),
+        rbac_checks=[RBACCheck(RBACPermission.AGENT_LOG_MANAGE, AgentId())],
+    )
+    @with_session(write=False)
+    def get(self, session: Session, context: RequestContext, agent_id: UUID):
+        """Return user-facing fields from the admitted Agent's published snapshot."""
+        app = resolve_workbench_app(session, context, str(agent_id), None, None)
+        try:
+            params = application_services().app_definitions.get_public_parameters(app.id)
+        except AppDefinitionUnavailableError as exc:
+            raise AppUnavailableError() from exc
+        return dump_response(Parameters, params)
+
+
+@console_ns.route("/agent/<uuid:agent_id>/workbench/messages")
+class AgentWorkbenchHistoryApi(Resource):
+    @console_ns.doc("list_agent_workbench_messages", params=query_params_from_model(AgentWorkbenchMessagesQuery))
+    @console_ns.response(
+        HTTPStatus.OK, "Own messages", console_ns.models[MessageInfiniteScrollPaginationResponse.__name__]
+    )
+    @console_account_admission(
+        allowed_roles=frozenset({TenantAccountRole.OWNER, TenantAccountRole.ADMIN, TenantAccountRole.EDITOR}),
+        rbac_checks=[RBACCheck(RBACPermission.AGENT_LOG_MANAGE, AgentId())],
+    )
+    @with_session(write=False)
+    @model_validate(AgentWorkbenchMessagesQuery)
+    def get(self, req_data: AgentWorkbenchMessagesQuery, session: Session, context: RequestContext, agent_id: UUID):
+        """Return the admitted account's workbench history, with optional pagination."""
+        try:
+            app = resolve_workbench_app(session, context, str(agent_id), req_data.conversation_id, None)
+        except ConversationNotExistsError as exc:
+            raise NotFoundError("Conversation Not Exists.") from exc
+        return _list_chat_messages(args=req_data, context=context, app_id=app.id, full_history=req_data.full_history)
 
 
 @console_ns.route("/apps/<uuid:app_id>/feedbacks")
@@ -311,7 +360,10 @@ class AgentMessageApi(Resource):
         return _get_message_detail(context=context, app_id=app_id, message_id=message_id)
 
 
-def _list_chat_messages(*, args: ChatMessagesQuery, context: RequestContext, app_id: str) -> dict[str, object]:
+def _list_chat_messages(
+    *, args: ChatMessagesQuery, context: RequestContext, app_id: str, full_history: bool = False
+) -> dict[str, object]:
+    """Serialize an admitted Console read; full history is selected only by the workbench route."""
     try:
         page = application_services().message_queries.get_console_page(
             app_id=app_id,
@@ -319,7 +371,7 @@ def _list_chat_messages(*, args: ChatMessagesQuery, context: RequestContext, app
             account_id=context.account_id,
             conversation_id=args.conversation_id,
             first_id=args.first_id,
-            limit=args.limit,
+            limit=None if full_history else args.limit,
         )
     except AppDefinitionUnavailableError as exc:
         raise AppUnavailableError() from exc

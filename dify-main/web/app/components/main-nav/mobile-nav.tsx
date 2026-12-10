@@ -1,6 +1,7 @@
 'use client'
 
 import type { MouseEvent } from 'react'
+import type { MainNavProps } from './types'
 import {
   Drawer,
   DrawerBackdrop,
@@ -17,7 +18,8 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { gotoAnythingDrawerHandle } from '@/app/components/goto-anything/handles'
 import { usePathname } from '@/next/navigation'
-import { MainNavFooter, MainNavLogo, MainNavPanel } from '.'
+import { MainNavBreadcrumb, MainNavFooter, MainNavPanel } from '.'
+import { MainNavSearchButton } from './components/search-button'
 
 function isPlainLinkClick(event: MouseEvent) {
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return false
@@ -27,37 +29,29 @@ function isPlainLinkClick(event: MouseEvent) {
   )
 }
 
-export function MainNavMobileBar() {
+export function MainNavMobileBar({ initialPlatform }: Pick<MainNavProps, 'initialPlatform'>) {
   const { t } = useTranslation(['common', 'app'])
   const pathname = usePathname()
   const [openedOn, setOpenedOn] = useState<{ pathname: string } | null>(null)
-  const isAtLeastMd = useMediaQuery('(width >= 48rem)', {})
-  if (isAtLeastMd && openedOn) setOpenedOn(null)
+  const isDesktop = useMediaQuery('(width >= 64rem)', {})
+  if (isDesktop && openedOn) setOpenedOn(null)
   const open = openedOn?.pathname === pathname
   const setOpen = (nextOpen: boolean) => setOpenedOn(nextOpen ? { pathname } : null)
 
   const menuLabel = t(($) => $['navigation.primary'], { ns: 'common' })
 
   return (
-    <header className="flex shrink-0 items-center justify-between bg-background-body ps-4 pe-2 pt-3 pb-2 md:hidden">
-      <MainNavLogo />
-      <div className="flex items-center gap-1">
-        <DrawerTrigger
-          handle={gotoAnythingDrawerHandle}
-          render={
-            <IconButton
-              aria-label={t(($) => $['gotoAnything.searchTitle'], { ns: 'app' })}
-              size="lg"
-            >
-              <span aria-hidden="true" className="i-custom-vender-main-nav-quick-search size-4" />
-            </IconButton>
-          }
-        />
+    <header className="platform-topbar flex h-16 shrink-0 items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+      <div className="flex min-w-0 items-center gap-3">
         <Drawer swipeDirection="left" open={open} onOpenChange={setOpen}>
           <DrawerTrigger
             render={
-              <IconButton aria-label={menuLabel} size="lg">
-                <span aria-hidden="true" className="i-ri-menu-line size-4" />
+              <IconButton
+                className="platform-topbar-action lg:hidden"
+                aria-label={menuLabel}
+                size="lg"
+              >
+                <span aria-hidden="true" className="i-custom-vender-lucide-menu size-4" />
               </IconButton>
             }
           />
@@ -66,7 +60,7 @@ export function MainNavMobileBar() {
             <DrawerViewport>
               <DrawerPopup
                 aria-label={menuLabel}
-                className="bg-background-body data-[swipe-direction=left]:w-60"
+                className="platform-sidebar border-e border-slate-700 data-[swipe-direction=left]:w-62"
               >
                 <DrawerContent
                   onClick={(event) => {
@@ -79,9 +73,10 @@ export function MainNavMobileBar() {
                         render={
                           <IconButton
                             aria-label={t(($) => $['operation.close'], { ns: 'common' })}
+                            className="shrink-0"
                             size="lg"
                           >
-                            <span aria-hidden="true" className="i-ri-close-line size-4" />
+                            <span aria-hidden="true" className="i-custom-vender-lucide-x size-4" />
                           </IconButton>
                         }
                       />
@@ -93,6 +88,24 @@ export function MainNavMobileBar() {
             </DrawerViewport>
           </DrawerPortal>
         </Drawer>
+        <MainNavBreadcrumb pathname={pathname} />
+      </div>
+      <div className="flex shrink-0 items-center">
+        <DrawerTrigger
+          handle={gotoAnythingDrawerHandle}
+          render={
+            <IconButton
+              aria-label={t(($) => $['gotoAnything.searchTitle'], { ns: 'app' })}
+              className="platform-topbar-action md:hidden"
+              size="lg"
+            >
+              <span aria-hidden="true" className="i-custom-vender-lucide-search size-4" />
+            </IconButton>
+          }
+        />
+        <div className="hidden md:block">
+          <MainNavSearchButton initialPlatform={initialPlatform} />
+        </div>
       </div>
     </header>
   )

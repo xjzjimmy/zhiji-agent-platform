@@ -15,7 +15,7 @@ RUN CGO_ENABLED=0 go build -o /bin/shellctl ./cmd/shellctl && \
     CGO_ENABLED=0 go build -o /bin/shellctl-sanitize-pty ./cmd/sanitize-pty && \
     CGO_ENABLED=0 go build -o /bin/shellctl-runner-exit ./cmd/runner-exit && \
     CGO_ENABLED=0 go build -o /bin/shellctl-runner ./cmd/runner && \
-    CGO_ENABLED=0 go build -o /bin/dify-agent ./cmd/dify-agent-cli
+    CGO_ENABLED=0 go build -o /bin/zhiji-agent ./cmd/dify-agent-cli
 
 # ── Runtime stage ────────────────────────────────────────────────────────────
 FROM python:3.13-slim-bookworm AS production
@@ -69,7 +69,8 @@ COPY --from=go-builder /bin/shellctl /usr/local/bin/shellctl
 COPY --from=go-builder /bin/shellctl-sanitize-pty /usr/local/bin/shellctl-sanitize-pty
 COPY --from=go-builder /bin/shellctl-runner-exit /usr/local/bin/shellctl-runner-exit
 COPY --from=go-builder /bin/shellctl-runner /usr/local/bin/shellctl-runner
-COPY --from=go-builder /bin/dify-agent /usr/local/bin/dify-agent
+COPY --from=go-builder /bin/zhiji-agent /usr/local/bin/zhiji-agent
+RUN ln -s zhiji-agent /usr/local/bin/dify-agent
 
 RUN useradd --create-home --shell /bin/sh dify \
     && mkdir -p /workspace \

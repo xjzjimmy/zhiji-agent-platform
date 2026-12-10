@@ -146,7 +146,7 @@
   "detailPanel.toolSelector.unsupportedContent2": "Click to switch version.",
   "detailPanel.toolSelector.unsupportedMCPTool": "Currently selected Agent Strategy integration version does not support MCP tools.",
   "detailPanel.toolSelector.unsupportedTitle": "Unsupported Action",
-  "difyVersionNotCompatible": "The current Zhiji version is not compatible with this integration, please upgrade to the minimum version required: {{minimalZhijiVersion}}",
+  "difyVersionNotCompatible": "The current Zhiji version is not compatible with this integration, please upgrade to the minimum version required: {{minimalDifyVersion}}",
   "endpointsEnabled": "{{num}} endpoints enabled",
   "error.fetchReleasesError": "Unable to retrieve releases. Please try again later.",
   "error.inValidGitHubUrl": "Invalid GitHub URL. Please enter a valid URL in the format: https://github.com/owner/repo",

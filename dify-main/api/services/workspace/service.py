@@ -4,9 +4,10 @@ from collections.abc import Iterator, Mapping, Sequence
 from typing import Protocol
 
 from enums import CloudPlan
+from enums.account import TenantAccountRole
 from machinery.context import RequestContext
 from services.errors.file import UnsupportedFileTypeError
-from services.errors.workspace import WorkspaceArchivedError, WorkspaceNotFoundError
+from services.errors.workspace import WorkspaceArchivedError, WorkspaceNotFoundError, WorkspaceUrlImportForbiddenError
 from services.workspace.contracts import (
     EffectiveCreditPool,
     WorkspaceCustomConfig,
@@ -42,6 +43,8 @@ class WorkspaceStore(Protocol):
     def update_custom_config(
         self, *, workspace_id: str, account_id: str, changes: WorkspaceCustomConfig
     ) -> WorkspaceSnapshot: ...
+    def url_import_origins(self, workspace_id: str) -> tuple[str, ...]: ...
+    def replace_url_import_origins(self, workspace_id: str, origins: tuple[str, ...]) -> None: ...
 
 
 class WorkspaceFeatureGateway(Protocol):
@@ -120,6 +123,24 @@ class WorkspaceService:
 
     def custom_config(self, context: RequestContext) -> WorkspaceCustomConfig:
         return self._public_config(self._current(context))
+
+    def _url_import_settings_workspace(self, context: RequestContext) -> str:
+        """Require a workspace owner or admin before revealing or changing network settings."""
+        workspace = self._current(context)
+        if workspace.role not in {TenantAccountRole.OWNER, TenantAccountRole.ADMIN}:
+            raise WorkspaceUrlImportForbiddenError()
+        if workspace.status == "archive":
+            raise WorkspaceArchivedError()
+        return workspace.id
+
+    def url_import_origins(self, context: RequestContext) -> tuple[str, ...]:
+        """Read the current workspace's approved origins for an owner or admin."""
+        return self._workspaces.url_import_origins(self._url_import_settings_workspace(context))
+
+    def replace_url_import_origins(self, context: RequestContext, origins: tuple[str, ...]) -> tuple[str, ...]:
+        """Persist validated origins for an owner or admin and return the saved values."""
+        self._workspaces.replace_url_import_origins(self._url_import_settings_workspace(context), origins)
+        return origins
 
     def update_custom_config(self, context: RequestContext, changes: WorkspaceCustomConfigChanges) -> dict[str, object]:
         current = self._current(context).custom_config

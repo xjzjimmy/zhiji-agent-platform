@@ -13,7 +13,7 @@ from pydantic import BaseModel
 from pydantic_ai.capabilities import AbstractCapability
 from pydantic_ai.toolsets import AbstractToolset
 
-from dify_agent.layers import history
+from dify_agent.layers import global_memory, history
 from dify_agent.layers.prompt import layer as prompt
 from dify_agent.layers.config import layer as config
 from dify_agent.layers.dify_core_tools import layer as core_tools
@@ -46,6 +46,7 @@ REGISTRY: dict[str, ModuleType] = {
     "llm": llm,
     "tools": plugin_tools,
     "core_tools": core_tools,
+    "global_memory": global_memory,
     "knowledge": knowledge,
     "knowledge_fs": knowledge_fs,
     "output": output,
@@ -56,6 +57,7 @@ _REFERENCES: dict[ModuleType, dict[str, ModuleType]] = {
     llm: {"execution_context": execution_context},
     plugin_tools: {"execution_context": execution_context, "shell": shell},
     core_tools: {"execution_context": execution_context},
+    global_memory: {"execution_context": execution_context},
     knowledge: {"execution_context": execution_context},
     knowledge_fs: {"execution_context": execution_context, "shell": shell},
     shell: {"runtime": runtime, "execution_context": execution_context},
@@ -122,6 +124,9 @@ def load_modules(
         if module is knowledge:
             target = cast(knowledge.Config, cfg).execution_context
             knowledge._build_caller_context(configs[target])
+        if module is global_memory:
+            target = cast(global_memory.Config, cfg).execution_context
+            global_memory.account_scope(cast(execution_context.Config, configs[target]))
     return Deps(layers=layers, services=services, run_id=run_id)
 
 

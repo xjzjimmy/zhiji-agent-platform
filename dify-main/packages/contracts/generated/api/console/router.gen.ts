@@ -37,6 +37,7 @@ import { notion } from './notion/orpc.gen.ts'
 import { oauth } from './oauth/orpc.gen.ts'
 import { onboarding } from './onboarding/orpc.gen.ts'
 import { ping } from './ping/orpc.gen.ts'
+import { platform } from './platform/orpc.gen.ts'
 import { rag } from './rag/orpc.gen.ts'
 import { refreshToken } from './refresh-token/orpc.gen.ts'
 import { remoteFiles } from './remote-files/orpc.gen.ts'
@@ -97,6 +98,7 @@ const communityContract = {
   oauth,
   onboarding,
   ping,
+  platform,
   rag,
   refreshToken,
   remoteFiles,

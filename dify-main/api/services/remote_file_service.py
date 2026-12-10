@@ -1,4 +1,5 @@
 import urllib.parse
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Literal
@@ -7,13 +8,15 @@ import httpx
 
 from core.file import remote_fetcher
 from core.file.remote_file_metadata import InvalidRemoteFileMetadataError, guess_file_info_from_response
-from core.helper.ssrf_proxy import MaxRetriesExceededError
+from core.helper.approved_url_import import UnapprovedImportDestinationError
+from core.helper.ssrf_proxy import MaxRetriesExceededError, ResponseLimitError, ResponseTooLargeError
 from core.tools.errors import ToolSSRFError
 from graphon.file import helpers as file_helpers
 from models import Account
 from models.model import EndUser
 from services.errors.file import FileTooLargeError
 from services.file_service import FileService, FileUploadActor
+from services.system_feature_service import SystemFeatureService
 
 
 @dataclass(frozen=True, slots=True)
@@ -63,13 +66,31 @@ class RemoteFileInvalidResponseError(RemoteFileError):
 
 
 class RemoteFileService:
-    def __init__(self, *, files: FileService) -> None:
+    def __init__(
+        self,
+        *,
+        files: FileService,
+        allowlist_origins: Callable[[str], tuple[str, ...]] | None = None,
+    ) -> None:
         self._files = files
+        self._allowlist_origins = allowlist_origins
 
-    def fetch_info(self, *, url: str) -> RemoteFileInfoResult:
-        response = self._request("HEAD", url=url)
+    def _approved_origins(self, workspace_id: str | None) -> frozenset[str]:
+        """Resolve the self-hosted console workspace's current import settings."""
+        if (
+            workspace_id
+            and self._allowlist_origins is not None
+            and SystemFeatureService.is_url_import_allowlist_allowed()
+        ):
+            return frozenset(self._allowlist_origins(workspace_id))
+        return frozenset()
+
+    def fetch_info(self, *, url: str, allowlist_workspace_id: str | None = None) -> RemoteFileInfoResult:
+        """Fetch file metadata using a trusted Console workspace ID when one is supplied."""
+        approved_origins = self._approved_origins(allowlist_workspace_id)
+        response = self._request("HEAD", url=url, approved_origins=approved_origins)
         if response.status_code != httpx.codes.OK:
-            response = self._request("GET", url=url, timeout=3)
+            response = self._request("GET", url=url, timeout=3, approved_origins=approved_origins)
         self._ensure_success(response)
 
         content_length = response.headers.get("Content-Length")
@@ -89,18 +110,24 @@ class RemoteFileService:
         url: str,
         user: Account | EndUser | FileUploadActor,
         tenant_id: str | None = None,
+        use_console_allowlist: bool = False,
     ) -> RemoteFileUploadResult:
         """Fetch and persist a remote file under the requested tenant.
 
         For Account or EndUser, tenant_id=None (including when omitted) uses
         the account's current workspace or the end user's tenant. An explicit
         tenant_id takes precedence. FileUploadActor requires an explicit
-        tenant_id; it is checked before fetching the remote file.
+        tenant_id; it is checked before fetching the remote file. Only the
+        authenticated Console import may use the account workspace's allowlist.
         """
         if isinstance(user, FileUploadActor) and tenant_id is None:
             raise TypeError("tenant_id is required when uploading with FileUploadActor")
 
-        response = self._fetch_for_upload(url=url)
+        workspace_id = user.current_tenant_id if use_console_allowlist and isinstance(user, Account) else None
+        if tenant_id is not None and tenant_id != workspace_id:
+            workspace_id = None
+        approved_origins = self._approved_origins(workspace_id)
+        response = self._fetch_for_upload(url=url, approved_origins=approved_origins)
         try:
             file_info = guess_file_info_from_response(response)
         except InvalidRemoteFileMetadataError as error:
@@ -118,7 +145,11 @@ class RemoteFileService:
         ):
             raise FileTooLargeError()
 
-        content = response.content if response.request.method == "GET" else self._fetch_content(url=url)
+        content = (
+            response.content
+            if response.request.method == "GET"
+            else self._fetch_content(url=url, approved_origins=approved_origins)
+        )
 
         upload_file = self._files.upload_file(
             filename=file_info.filename,
@@ -144,6 +175,7 @@ class RemoteFileService:
         method: Literal["GET", "HEAD"],
         *,
         url: str,
+        approved_origins: frozenset[str],
         **kwargs: Any,
     ) -> httpx.Response:
         try:
@@ -156,19 +188,25 @@ class RemoteFileService:
             raise RemoteFileInvalidUrlError("The remote file URL is invalid")
 
         try:
+            if approved_origins:
+                return remote_fetcher.make_request(method, url=url, approved_origins=approved_origins, **kwargs)
             return remote_fetcher.make_request(method, url=url, **kwargs)
         except httpx.InvalidURL as error:
             raise RemoteFileInvalidUrlError("The remote file URL is invalid") from error
-        except ToolSSRFError as error:
+        except (ToolSSRFError, UnapprovedImportDestinationError) as error:
             raise RemoteFileUrlBlockedError("The remote file URL was blocked by SSRF protection") from error
+        except ResponseTooLargeError as error:
+            raise FileTooLargeError() from error
+        except ResponseLimitError as error:
+            raise RemoteFileInvalidResponseError("The remote response could not be safely read") from error
         except (MaxRetriesExceededError, httpx.RequestError) as error:
             raise RemoteFileUnavailableError("The remote file request failed") from error
 
     @classmethod
-    def _fetch_for_upload(cls, *, url: str) -> httpx.Response:
-        response = cls._request("HEAD", url=url)
+    def _fetch_for_upload(cls, *, url: str, approved_origins: frozenset[str]) -> httpx.Response:
+        response = cls._request("HEAD", url=url, approved_origins=approved_origins)
         if response.status_code != httpx.codes.OK:
-            response = cls._request("GET", url=url, timeout=3, follow_redirects=True)
+            response = cls._request("GET", url=url, timeout=3, follow_redirects=True, approved_origins=approved_origins)
 
         cls._ensure_success(response)
         return response
@@ -186,7 +224,7 @@ class RemoteFileService:
         raise RemoteFileUnavailableError(f"The remote file request returned HTTP {response.status_code}")
 
     @classmethod
-    def _fetch_content(cls, *, url: str) -> bytes:
-        response = cls._request("GET", url=url)
+    def _fetch_content(cls, *, url: str, approved_origins: frozenset[str]) -> bytes:
+        response = cls._request("GET", url=url, approved_origins=approved_origins)
         cls._ensure_success(response)
         return response.content

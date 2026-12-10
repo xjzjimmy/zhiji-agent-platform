@@ -12,7 +12,7 @@ import (
 	"strings"
 )
 
-// FileUploadResponse is the JSON output for `dify-agent file upload`.
+// FileUploadResponse is the JSON output for `zhiji-agent file upload`.
 type FileUploadResponse struct {
 	TransferMethod    string `json:"transfer_method"`
 	Reference         string `json:"reference"`
@@ -104,7 +104,7 @@ func runFileUpload(client fileUploadClient, path string, noDownloadLink bool, ou
 		if err != nil {
 			writeFileUploadResponse(output, result)
 			return fmt.Errorf(
-				"request public download URL: %w; retry without uploading again: dify-agent file public-url %s",
+				"request public download URL: %w; retry without uploading again: zhiji-agent file public-url %s",
 				err,
 				shellQuoteArgument(reference),
 			)
@@ -112,7 +112,7 @@ func runFileUpload(client fileUploadClient, path string, noDownloadLink bool, ou
 		if dlResp.DownloadURL == "" {
 			writeFileUploadResponse(output, result)
 			return fmt.Errorf(
-				"public file download response is missing download_url; retry without uploading again: dify-agent file public-url %s",
+				"public file download response is missing download_url; retry without uploading again: zhiji-agent file public-url %s",
 				shellQuoteArgument(reference),
 			)
 		}

@@ -113,6 +113,8 @@ def create_app(settings: ServerSettings | None = None) -> FastAPI:
         else None
     )
 
+    workspace_approvals = resolved_settings.build_workspace_approvals()
+
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
         agent_observability = configure_agent_observability(resolved_settings)
@@ -146,6 +148,7 @@ def create_app(settings: ServerSettings | None = None) -> FastAPI:
                 agent_stub_api_base_url=resolved_settings.agent_stub_api_base_url,
                 agent_stub_token_factory=agent_stub_token_factory,
                 knowledge_session_store=knowledge_store,
+                workspace_approvals=workspace_approvals,
             ),
             shutdown_grace_seconds=resolved_settings.shutdown_grace_seconds,
             run_timeout_seconds=resolved_settings.run_timeout_seconds,
@@ -170,7 +173,7 @@ def create_app(settings: ServerSettings | None = None) -> FastAPI:
             if application_observability is not None:
                 await application_observability.aclose()
 
-    app = FastAPI(title="Dify Agent Run Server", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(title="智己 Agent Run Server", version="0.1.0", lifespan=lifespan)
     app.state.platform_observability = configure_server_observability(app, settings=resolved_settings)
 
     def get_store() -> RedisRunStore:

@@ -221,7 +221,7 @@ const TextGenerationSidebar: FC<TextGenerationSidebarProps> = ({
           ) : customConfig?.replace_webapp_logo ? (
             <img src={customConfig.replace_webapp_logo} alt="logo" className="block h-5 w-auto" />
           ) : (
-            <DifyLogo alt="Dify" size="small" />
+            <DifyLogo size="small" />
           )}
         </div>
       )}

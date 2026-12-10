@@ -12,6 +12,7 @@ import type { ChatItem, ChatItemInTree, OnSend } from '@/app/components/base/cha
 import type { FileEntity } from '@/app/components/base/file-uploader/types'
 import type { SpeechToTextTarget } from '@/app/components/base/voice-input/types'
 import { cn } from '@langgenius/dify-ui/cn'
+import { useQuery } from '@tanstack/react-query'
 import { useAtomValue } from 'jotai'
 import { useCallback, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -20,6 +21,7 @@ import { agentComposerDraftAtom } from '@/features/agent-v2/agent-composer/store
 import { agentComposerModelAtom } from '@/features/agent-v2/agent-composer/store-modules/model'
 import { agentComposerPromptAtom } from '@/features/agent-v2/agent-composer/store-modules/prompt'
 import { deploymentEditionAtom } from '@/features/system-features/state'
+import { consoleQuery } from '@/service/console'
 import { buildChatConfig, getAgentSoulInputs, getAgentSoulInputsForm } from './chat-config'
 import { AgentPreviewChatConversation } from './chat-conversation'
 
@@ -91,6 +93,9 @@ export function AgentPreviewChatSession({
   )
   const inputsForm = useMemo(() => getAgentSoulInputsForm(agentSoulConfig), [agentSoulConfig])
   const inputs = useMemo(() => getAgentSoulInputs(inputsForm), [inputsForm])
+  const { data: fileUploadLimits } = useQuery(
+    consoleQuery.files.upload.get.queryOptions({ enabled: !!config.file_upload?.enabled }),
+  )
   const conversationRef = useRef<AgentPreviewChatController>(null)
   const [runtimeState, setRuntimeState] = useState<AgentPreviewChatRuntimeState>(() => ({
     isEmptyChat: initialChatTree.length === 0 && !config.opening_statement,
@@ -159,8 +164,11 @@ export function AgentPreviewChatSession({
       // oxlint-disable-next-line jsx-a11y/no-autofocus -- Build chat opts out so it does not steal focus from the configure editor.
       autoFocus={isEmptyChat ? inputAutoFocus : undefined}
       sendButtonLoading={sendButtonLoading}
-      showFileUpload={false}
-      visionConfig={config.file_upload}
+      visionConfig={
+        config.file_upload
+          ? { ...config.file_upload, fileUploadConfig: fileUploadLimits }
+          : undefined
+      }
       speechToTextConfig={config.speech_to_text}
       speechToTextTarget={speechToTextTarget}
       onBeforeSpeechToText={onBeforeSpeechToText}

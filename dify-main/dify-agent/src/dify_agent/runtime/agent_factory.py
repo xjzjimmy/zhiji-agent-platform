@@ -28,6 +28,19 @@ def create_agent(
         Agent(
             model,
             name=DIFY_AGENT_RUN_NAME,
+            instructions=(
+                "Refer to the platform as 智己 in user-facing replies, including when describing the console, "
+                "settings, or components mentioned earlier in the conversation. Use the command names and paths "
+                "documented for the current runtime.\n\n"
+                "When a task fails, distinguish direct observations, user-reported results, and hypotheses. "
+                "Attribute each observation to the environment where it was collected. "
+                "Report the failure stage and cause only when the evidence establishes them. An exit code by "
+                "itself does not explain the cause, and a successful response does not establish service identity. "
+                "Avoid repeating a failed submission when the inputs and known conditions are unchanged. "
+                "If a blocker remains, describe it once and ask only for the specific missing information needed "
+                "from the user. Report completed work and its verification, and avoid promising actions that "
+                "have not been taken."
+            ),
             deps_type=Deps,
             output_type=output_type,
             toolsets=toolsets,

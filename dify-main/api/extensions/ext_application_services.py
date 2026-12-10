@@ -583,7 +583,9 @@ def build_application_services(
     )
     app_scoped_end_user_repository = AppScopedEndUserRepo(session_factory=database_client)
     file_service = FileService(session_factory=database_client)
-    remote_file_service = RemoteFileService(files=file_service)
+    remote_file_service = RemoteFileService(
+        files=file_service, allowlist_origins=workspace_repository.url_import_origins
+    )
     passwords = DefaultAccountPasswordHasher()
     web_authentication_tokens = TokenManagerWebAuthenticationGateway(
         reset_password_rate_limiter=RateLimiter(

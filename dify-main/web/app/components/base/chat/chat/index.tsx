@@ -76,6 +76,7 @@ export type ChatProps = {
   footerNoticeTooltip?: ReactNode
   sidebarCollapseState?: boolean
   hideAvatar?: boolean
+  sessionAppearance?: { agentName: string }
   sendOnEnter?: boolean
   speechToTextTarget?: SpeechToTextTarget
   onBeforeSpeechToText?: () => Promise<unknown>
@@ -140,6 +141,7 @@ const Chat: FC<ChatProps> = ({
   footerNoticeTooltip,
   sidebarCollapseState,
   hideAvatar,
+  sessionAppearance,
   sendOnEnter,
   speechToTextTarget,
   onBeforeSpeechToText,
@@ -211,6 +213,7 @@ const Chat: FC<ChatProps> = ({
           className={cn(
             'relative h-full overflow-x-hidden overflow-y-auto',
             isTryApp && 'h-0 grow',
+            sessionAppearance && 'bg-gray-50 dark:bg-components-panel-bg-alt',
             chatContainerClassName,
           )}
         >
@@ -220,6 +223,7 @@ const Chat: FC<ChatProps> = ({
             className={cn(
               'w-full',
               !noSpacing && 'px-8',
+              sessionAppearance && 'mx-auto max-w-3xl px-4 py-6 sm:px-6',
               chatContainerInnerClassName,
               isTryApp && 'px-0',
             )}
@@ -243,6 +247,7 @@ const Chat: FC<ChatProps> = ({
                     noChatInput={noChatInput}
                     switchSibling={switchSibling}
                     hideAvatar={hideAvatar}
+                    sessionAgentName={sessionAppearance?.agentName}
                     renderAgentContent={renderAgentContent}
                     footer={renderMessageFooter?.(item)}
                     onHumanInputFormSubmit={onHumanInputFormSubmit}
@@ -258,6 +263,7 @@ const Chat: FC<ChatProps> = ({
                   enableEdit={config?.questionEditEnable}
                   switchSibling={switchSibling}
                   hideAvatar={hideAvatar}
+                  sessionAppearance={!!sessionAppearance}
                 />
               )
             })}
@@ -267,6 +273,9 @@ const Chat: FC<ChatProps> = ({
           data-testid="chat-footer"
           className={cn(
             'pointer-events-none absolute bottom-0 z-10 flex justify-center bg-chat-input-mask',
+            sessionAppearance &&
+              (hasTryToAsk || !noChatInput || (!noStopResponding && isResponding)) &&
+              'border-t border-components-panel-border bg-components-card-bg',
             (hasTryToAsk || !noChatInput || !noStopResponding) && chatFooterClassName,
           )}
           ref={chatFooterRef}
@@ -275,6 +284,7 @@ const Chat: FC<ChatProps> = ({
             ref={chatFooterInnerRef}
             className={cn(
               'pointer-events-none relative',
+              sessionAppearance && !noChatInput && 'max-w-3xl px-4 py-4 sm:px-6',
               chatFooterInnerClassName,
               isTryApp && 'px-0',
             )}
@@ -285,7 +295,15 @@ const Chat: FC<ChatProps> = ({
                   className="pointer-events-auto bg-components-panel-bg text-components-button-secondary-text inset-ring-components-panel-border"
                   onClick={onStopResponding}
                 >
-                  <div className="i-custom-vender-solid-mediaAndDevices-stop-circle h-3.5 w-3.5" />
+                  <span
+                    className={cn(
+                      'size-3.5',
+                      sessionAppearance
+                        ? 'i-custom-vender-lucide-square'
+                        : 'i-custom-vender-solid-mediaAndDevices-stop-circle',
+                    )}
+                    aria-hidden
+                  />
                   <span className="text-xs font-normal">
                     {t(($) => $['operation.stopResponding'], { ns: 'appDebug' })}
                   </span>
@@ -318,6 +336,7 @@ const Chat: FC<ChatProps> = ({
                 footerNotice={footerNotice}
                 footerNoticeTooltip={footerNoticeTooltip}
                 sendOnEnter={sendOnEnter}
+                sessionAppearance={!!sessionAppearance}
               />
             )}
           </div>

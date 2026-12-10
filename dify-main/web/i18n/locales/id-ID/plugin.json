@@ -146,7 +146,7 @@
   "detailPanel.toolSelector.unsupportedContent2": "Klik untuk beralih versi.",
   "detailPanel.toolSelector.unsupportedMCPTool": "Saat ini versi plugin strategi agen yang dipilih tidak mendukung alat MCP.",
   "detailPanel.toolSelector.unsupportedTitle": "Tindakan Tidak Didukung",
-  "difyVersionNotCompatible": "Versi Dify saat ini tidak kompatibel dengan plugin ini, harap perbarui ke versi minimum yang dibutuhkan: {{minimalDifyVersion}}",
+  "difyVersionNotCompatible": "Versi Zhiji saat ini tidak kompatibel dengan plugin ini, harap perbarui ke versi minimum yang dibutuhkan: {{minimalDifyVersion}}",
   "endpointsEnabled": "{{num}} set endpoint diaktifkan",
   "error.fetchReleasesError": "Tidak dapat mengambil rilis. Silakan coba lagi nanti.",
   "error.inValidGitHubUrl": "URL GitHub tidak valid. Silakan masukkan URL yang valid dalam format: https://github.com/owner/repo",

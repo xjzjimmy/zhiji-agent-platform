@@ -21,6 +21,7 @@ type QuestionProps = {
   enableEdit?: boolean
   switchSibling?: (siblingMessageId: string) => void
   hideAvatar?: boolean
+  sessionAppearance?: boolean
 }
 
 const Question: FC<QuestionProps> = ({
@@ -30,6 +31,7 @@ const Question: FC<QuestionProps> = ({
   enableEdit = true,
   switchSibling,
   hideAvatar,
+  sessionAppearance,
 }) => {
   const { t } = useTranslation(['common'])
 
@@ -142,10 +144,11 @@ const Question: FC<QuestionProps> = ({
   }, [clearCompositionEndTimer])
 
   return (
-    <div className="mb-2 flex justify-end last:mb-0">
+    <div className={cn('flex justify-end last:mb-0', sessionAppearance ? 'mb-6' : 'mb-2')}>
       <div
         className={cn(
-          'group relative me-4 flex max-w-full items-start overflow-x-hidden ps-14',
+          'group relative flex max-w-full items-start overflow-x-hidden ps-14',
+          sessionAppearance ? 'sm:max-w-2xl' : 'me-4',
           isEditing && 'flex-1',
         )}
       >
@@ -169,7 +172,9 @@ const Question: FC<QuestionProps> = ({
           className={cn(
             'w-full px-4 py-3 text-sm',
             !isEditing &&
-              'rounded-2xl bg-background-gradient-bg-fill-chat-bubble-bg-3 text-text-primary',
+              (sessionAppearance
+                ? 'rounded-2xl border border-components-panel-border bg-linear-to-br from-slate-50 to-gray-100 text-text-primary shadow-xs sm:px-6 sm:py-4 dark:from-components-panel-bg dark:to-components-panel-bg-alt'
+                : 'rounded-2xl bg-background-gradient-bg-fill-chat-bubble-bg-3 text-text-primary'),
             isEditing &&
               'rounded-3xl border-[3px] border-components-option-card-option-selected-border bg-components-panel-bg-blur shadow-lg',
           )}
@@ -179,6 +184,16 @@ const Question: FC<QuestionProps> = ({
               : {}
           }
         >
+          {sessionAppearance && (
+            <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-text-secondary">
+              {!hideAvatar && (
+                <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-slate-500 text-white">
+                  <span className="i-custom-vender-lucide-user size-3" aria-hidden />
+                </span>
+              )}
+              {t(($) => $.you)}
+            </div>
+          )}
           {!!message_files?.length && (
             <FileList
               className={cn(isEditing ? 'mb-3' : 'mb-2')}
@@ -227,7 +242,7 @@ const Question: FC<QuestionProps> = ({
         </div>
         <div className="mt-1 h-4.5" />
       </div>
-      {!hideAvatar && (
+      {!hideAvatar && !sessionAppearance && (
         <div className="size-10 shrink-0">
           {questionIcon || (
             <div className="h-full w-full rounded-full border-[0.5px] border-black/5">

@@ -277,6 +277,60 @@ retained window resumes from the oldest remaining event, so callers must treat
 the terminal snapshot and application-owned history as authoritative rather
 than relying on the Agent event stream as long-term history.
 
+## Approve one host workspace operation
+
+The local workspace approval tools are opt-in for one authenticated Console
+workspace and account. They let 智己 request a one-time directory listing,
+file read, or file write. The local operator selects the host workspace, reviews
+the operation in their terminal, and approves or rejects it. Requests expire
+after 15 minutes.
+
+1. Create a private queue directory on the Docker host, separate from the
+   files that 智己 may access. Give the host operator and the `agent_backend`
+   container read/write access to the queue. For Docker Desktop, use a directory
+   under the operator's private user profile that Docker can bind mount. For
+   native Linux, the default image runs as UID 1001. A directory owned by UID
+   1001 and the operator's group with mode `2770` gives both accounts access
+   when Docker uses the default UID mapping. This queue is the only directory
+   shared with the backend. Keep the host workspace and queue out of the
+   `local_sandbox` container.
+2. In the deployment's `docker/.env`, set the host queue path and the Console
+   workspace and account IDs. The IDs are the `id` fields from the signed-in
+   Console requests `GET /console/api/workspaces/current/summary` and
+   `GET /console/api/account/profile`, respectively. Use a deployment-specific
+   `DIFY_AGENT_API_TOKEN` of at least 32 characters. Compose uses that token
+   for the backend and the API clients. Use the same value for
+   `AGENT_BACKEND_API_TOKEN` if the API's environment is managed separately.
+
+   ```dotenv
+   DIFY_AGENT_WORKSPACE_APPROVAL_HOST_DIRECTORY=D:/Private/ZhijiWorkspaceApprovals
+   DIFY_AGENT_WORKSPACE_APPROVAL_TENANT_ID=<workspace ID>
+   DIFY_AGENT_WORKSPACE_APPROVAL_USER_ID=<account ID>
+   DIFY_AGENT_API_TOKEN=<deployment-specific random token>
+   ```
+
+3. From `dify-main/docker`, add the optional override after the Compose files
+   used by your deployment. Keep existing project, profile, and override
+   options. If the API token changes, recreate its API clients as well.
+
+   ```sh
+   docker compose -f docker-compose.yaml -f docker-compose.workspace-approvals.yaml config --quiet
+   docker compose -f docker-compose.yaml -f docker-compose.workspace-approvals.yaml up -d --build agent_backend api worker
+   ```
+
+4. In the selected workspace, sign in as the configured account and ask 智己
+   in Console Agent chat to list, read, or write a path relative to the host
+   workspace. `workspace_access_request` returns a request ID. On the host,
+   run the following from `dify-main/dify-agent-runtime` with Go installed
+   and review the operation before confirming it.
+
+   ```sh
+   go run ./cmd/zhiji-workspace -queue "<host queue directory>" -workspace "<host workspace directory>" <request ID>
+   ```
+
+5. In the same chat, ask 智己 to check the request ID. `workspace_access_status`
+   reports the terminal decision and returns the result of an approved operation.
+
 ## Validate the E2B Compose deployment
 
 The E2B overlay requires a prepared template that starts shellctl on port 5004.

@@ -69,7 +69,7 @@ class DifyAgentHTTPError(DifyAgentClientError):
     def __init__(self, status_code: int, detail: object) -> None:
         self.status_code = status_code
         self.detail = detail
-        super().__init__(f"Dify Agent HTTP {status_code}: {detail}")
+        super().__init__(f"智己 Agent HTTP {status_code}: {detail}")
 
 
 class DifyAgentNotFoundError(DifyAgentHTTPError):

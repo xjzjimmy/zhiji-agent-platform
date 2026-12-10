@@ -11,7 +11,7 @@ export function SkillCardSkeletonCards() {
       {skeletonRows.map((row) => (
         <div
           key={row}
-          className="relative h-42 rounded-xl border-[0.5px] border-components-card-border bg-components-card-bg shadow-xs shadow-shadow-shadow-3"
+          className="relative h-42 rounded-2xl border border-components-card-border bg-components-card-bg shadow-xs shadow-shadow-shadow-3"
         >
           <div className="flex items-center gap-3 px-4 pt-4 pb-2">
             <SkeletonRectangle className="my-0 size-10 shrink-0 rounded-[10px] opacity-20" />

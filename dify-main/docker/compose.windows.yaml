@@ -1,0 +1,12 @@
+services:
+  api: &platform_api_image
+    image: zhiji-platform-api:local
+    pull_policy: never
+  api_websocket: *platform_api_image
+  worker: *platform_api_image
+  worker_beat: *platform_api_image
+  web:
+    image: zhiji-platform-web:local
+    pull_policy: never
+  plugin_daemon:
+    ports: !reset []

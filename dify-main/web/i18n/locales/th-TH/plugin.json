@@ -146,7 +146,7 @@
   "detailPanel.toolSelector.unsupportedContent2": "คลิกเพื่อเปลี่ยนเวอร์ชัน",
   "detailPanel.toolSelector.unsupportedMCPTool": "รุ่นปลั๊กอินกลยุทธ์ตัวแทนที่เลือกในขณะนี้ไม่สนับสนุนเครื่องมือ MCP.",
   "detailPanel.toolSelector.unsupportedTitle": "การดําเนินการที่ไม่รองรับ",
-  "difyVersionNotCompatible": "เวอร์ชั่นปัจจุบันของ Dify ไม่สามารถใช้งานร่วมกับปลั๊กอินนี้ได้ กรุณาอัปเกรดไปยังเวอร์ชั่นขั้นต่ำที่ต้องการ: {{minimalDifyVersion}}",
+  "difyVersionNotCompatible": "เวอร์ชั่นปัจจุบันของ Zhiji ไม่สามารถใช้งานร่วมกับปลั๊กอินนี้ได้ กรุณาอัปเกรดไปยังเวอร์ชั่นขั้นต่ำที่ต้องการ: {{minimalDifyVersion}}",
   "endpointsEnabled": "{{num}} ชุดของปลายทางที่เปิดใช้งาน",
   "error.fetchReleasesError": "ไม่สามารถดึงข้อมูลการเผยแพร่ได้ โปรดลองอีกครั้งในภายหลัง",
   "error.inValidGitHubUrl": "URL GitHub ไม่ถูกต้อง โปรดป้อน URL ที่ถูกต้องในรูปแบบ: https://github.com/owner/repo",

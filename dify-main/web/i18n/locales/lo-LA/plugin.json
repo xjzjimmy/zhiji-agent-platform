@@ -146,7 +146,7 @@
   "detailPanel.toolSelector.unsupportedContent2": "ຄລິກເພື່ອປ່ຽນເວີຊັນ.",
   "detailPanel.toolSelector.unsupportedMCPTool": "ເວີຊັນກົນລະຍຸດຕົວແທນທີ່ເລືອກບໍ່ຮອງຮັບເຄື່ອງມື MCP.",
   "detailPanel.toolSelector.unsupportedTitle": "ການເຮັດວຽກບໍ່ຮອງຮັບ",
-  "difyVersionNotCompatible": "ເວີຊັນ Dify ປັດຈຸບັນບໍ່ເຂົ້າກັນກັບການເຊື່ອມຕໍ່ນີ້, ກະລຸນາອັບເກຣດເປັນເວີຊັນຕໍ່າສຸດ: {{minimalDifyVersion}}",
+  "difyVersionNotCompatible": "ເວີຊັນ Zhiji ປັດຈຸບັນບໍ່ເຂົ້າກັນກັບການເຊື່ອມຕໍ່ນີ້, ກະລຸນາອັບເກຣດເປັນເວີຊັນຕໍ່າສຸດ: {{minimalDifyVersion}}",
   "endpointsEnabled": "ເປີດໃຊ້ {{num}} endpoints ແລ້ວ",
   "error.fetchReleasesError": "ບໍ່ສາມາດດຶງຂໍ້ມູນການປ່ອຍເວີຊັນໄດ້. ກະລຸນາລອງໃໝ່ພາຍຫຼັງ.",
   "error.inValidGitHubUrl": "URL GitHub ບໍ່ຖືກຕ້ອງ. ກະລຸນາໃສ່ໃນຮູບແບບ: https://github.com/owner/repo",

@@ -1,5 +1,6 @@
 """Snapshot message data in the caller's session before file or extra-content I/O."""
 
+from collections.abc import Iterable, Mapping, Sequence
 from copy import deepcopy
 from typing import cast
 
@@ -8,7 +9,15 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from models.account import Account
-from models.model import Message, MessageAgentThought, MessageFile
+from models.enums import FeedbackFromSource
+from models.model import (
+    AppAnnotationHitHistory,
+    Message,
+    MessageAgentThought,
+    MessageAnnotation,
+    MessageFeedback,
+    MessageFile,
+)
 from services.entities.message_entities import (
     ConsoleMessageFeedbackRecord,
     ConsoleMessageRecord,
@@ -26,17 +35,101 @@ from services.entities.message_entities import (
 
 def snapshot_message(*, message: Message, session: Session) -> MessageSource[MessageRecord]:
     """Borrow the caller's session and return detached data plus raw file references."""
-    return _message_source(record=_message_record(message=message, session=session), session=session)
+    record = _message_record(
+        message=message,
+        feedback=message.user_feedback_with_session(session=session),
+        thoughts=message.agent_thoughts_with_session(session=session),
+    )
+    files = session.scalars(select(MessageFile).where(MessageFile.message_id == message.id))
+    return _message_source(record=record, files=files)
 
 
 def snapshot_console_message(*, message: Message, session: Session) -> MessageSource[ConsoleMessageRecord]:
     """Materialize Console fields without restoring files or signing URLs."""
-    return _message_source(record=_console_message_record(message=message, session=session), session=session)
+    return snapshot_console_messages(messages=(message,), session=session)[0]
 
 
-def _message_source[RecordT: MessageRecord](*, record: RecordT, session: Session) -> MessageSource[RecordT]:
+def snapshot_console_messages(
+    *, messages: Sequence[Message], session: Session
+) -> tuple[MessageSource[ConsoleMessageRecord], ...]:
+    """Batch related rows for already-admitted messages and return detached snapshots in input order."""
+    if not messages:
+        return ()
+
+    message_ids = [message.id for message in messages]
+    files_by_message = _group_by_message(
+        session.scalars(select(MessageFile).where(MessageFile.message_id.in_(message_ids)))
+    )
+    thoughts_by_message = _group_by_message(
+        session.scalars(
+            select(MessageAgentThought)
+            .where(MessageAgentThought.message_id.in_(message_ids))
+            .order_by(MessageAgentThought.position)
+        )
+    )
+    feedbacks_by_message = _group_by_message(
+        session.scalars(select(MessageFeedback).where(MessageFeedback.message_id.in_(message_ids)))
+    )
+
+    annotations_by_message: dict[str, MessageAnnotation] = {}
+    for annotation in session.scalars(select(MessageAnnotation).where(MessageAnnotation.message_id.in_(message_ids))):
+        if annotation.message_id is not None:
+            annotations_by_message.setdefault(annotation.message_id, annotation)
+
+    hits_by_message: dict[str, MessageAnnotation | None] = {}
+    for message_id, annotation in session.execute(
+        select(AppAnnotationHitHistory.message_id, MessageAnnotation)
+        .select_from(AppAnnotationHitHistory)
+        .outerjoin(MessageAnnotation, MessageAnnotation.id == AppAnnotationHitHistory.annotation_id)
+        .where(AppAnnotationHitHistory.message_id.in_(message_ids))
+    ):
+        hits_by_message.setdefault(message_id, annotation)
+
+    account_ids = {
+        feedback.from_account_id
+        for feedbacks in feedbacks_by_message.values()
+        for feedback in feedbacks
+        if feedback.from_account_id is not None
+    }
+    account_ids.update(annotation.account_id for annotation in annotations_by_message.values())
+    account_ids.update(annotation.account_id for annotation in hits_by_message.values() if annotation is not None)
+    accounts = (
+        {
+            account.id: MessageAccountRecord(id=account.id, name=account.name, email=account.email)
+            for account in session.scalars(select(Account).where(Account.id.in_(account_ids)))
+        }
+        if account_ids
+        else {}
+    )
+
+    return tuple(
+        _message_source(
+            record=_console_message_record(
+                message=message,
+                thoughts=thoughts_by_message.get(message.id, ()),
+                feedbacks=feedbacks_by_message.get(message.id, ()),
+                annotation=annotations_by_message.get(message.id),
+                annotation_hit=hits_by_message.get(message.id),
+                accounts=accounts,
+            ),
+            files=files_by_message.get(message.id, ()),
+        )
+        for message in messages
+    )
+
+
+def _group_by_message[RowT: (MessageFile, MessageAgentThought, MessageFeedback)](
+    rows: Iterable[RowT],
+) -> dict[str, list[RowT]]:
+    """Index related rows by message ID, retaining database order within each message."""
+    rows_by_message: dict[str, list[RowT]] = {}
+    for row in rows:
+        rows_by_message.setdefault(row.message_id, []).append(row)
+    return rows_by_message
+
+
+def _message_source[RecordT: MessageRecord](*, record: RecordT, files: Iterable[MessageFile]) -> MessageSource[RecordT]:
     """Snapshot file references without restoring files or signing URLs."""
-    files = session.scalars(select(MessageFile).where(MessageFile.message_id == record.id))
     return MessageSource(
         record=record,
         files=tuple(
@@ -53,12 +146,13 @@ def _message_source[RecordT: MessageRecord](*, record: RecordT, session: Session
     )
 
 
-def _message_record(*, message: Message, session: Session) -> MessageRecord:
+def _message_record(
+    *, message: Message, feedback: MessageFeedback | None, thoughts: Sequence[MessageAgentThought]
+) -> MessageRecord:
+    """Snapshot a message and its related feedback and thoughts from loaded rows."""
     # Snapshot stored JSON; restoration and URL signing belong to the query
     # service's file adapter after this database session has closed.
     inputs = deepcopy(cast(dict[str, MessageInputValue], message._inputs))
-    feedback = message.user_feedback_with_session(session=session)
-    thoughts = [_thought_record(thought) for thought in message.agent_thoughts_with_session(session=session)]
     return MessageRecord(
         id=message.id,
         conversation_id=message.conversation_id,
@@ -69,7 +163,7 @@ def _message_record(*, message: Message, session: Session) -> MessageRecord:
         feedback=MessageRating(rating=feedback.rating.value) if feedback is not None else None,
         retriever_resources=cast(list[dict[str, JsonValue]] | None, message.retriever_resources),
         created_at=message.created_at,
-        agent_thoughts=thoughts,
+        agent_thoughts=[_thought_record(thought) for thought in thoughts],
         message_files=[],
         message_tokens=message.message_tokens,
         answer_tokens=message.answer_tokens,
@@ -99,14 +193,18 @@ def _thought_record(thought: MessageAgentThought) -> MessageAgentThoughtRecord:
     )
 
 
-def _account_record(account: Account | None) -> MessageAccountRecord | None:
-    return MessageAccountRecord(id=account.id, name=account.name, email=account.email) if account else None
-
-
-def _console_message_record(*, message: Message, session: Session) -> ConsoleMessageRecord:
-    record = _message_record(message=message, session=session)
-    annotation = message.annotation_with_session(session=session)
-    annotation_hit = message.annotation_hit_history_with_session(session=session)
+def _console_message_record(
+    *,
+    message: Message,
+    thoughts: Sequence[MessageAgentThought],
+    feedbacks: Sequence[MessageFeedback],
+    annotation: MessageAnnotation | None,
+    annotation_hit: MessageAnnotation | None,
+    accounts: Mapping[str, MessageAccountRecord],
+) -> ConsoleMessageRecord:
+    """Build a detached Console record using the loaded message and related rows."""
+    user_feedback = next((feedback for feedback in feedbacks if feedback.from_source == FeedbackFromSource.USER), None)
+    record = _message_record(message=message, feedback=user_feedback, thoughts=thoughts)
     return ConsoleMessageRecord(
         id=record.id,
         conversation_id=record.conversation_id,
@@ -138,24 +236,22 @@ def _console_message_record(*, message: Message, session: Session) -> ConsoleMes
                 content=feedback.content,
                 from_source=feedback.from_source.value,
                 from_end_user_id=feedback.from_end_user_id,
-                from_account=_account_record(feedback.from_account_with_session(session=session)),
+                from_account=accounts.get(feedback.from_account_id) if feedback.from_account_id is not None else None,
             )
-            for feedback in message.feedbacks_with_session(session=session)
+            for feedback in feedbacks
         ],
         annotation=MessageAnnotationRecord(
             id=annotation.id,
             question=annotation.question,
             content=annotation.content,
-            account=_account_record(annotation.account_with_session(session=session)),
+            account=accounts.get(annotation.account_id),
             created_at=annotation.created_at,
         )
         if annotation
         else None,
         annotation_hit_history=MessageAnnotationHitRecord(
             id=annotation_hit.id,
-            annotation_create_account=_account_record(
-                annotation_hit.annotation_create_account_with_session(session=session)
-            ),
+            annotation_create_account=accounts.get(annotation_hit.account_id),
             created_at=annotation_hit.created_at,
         )
         if annotation_hit

@@ -1,295 +1,178 @@
+'use client'
+
 import type {
   ModelProviderPluginSummaryResponse,
   ModelProviderSummaryListResponse,
-  ModelProviderSummaryResponse,
 } from '@dify/contracts/api/console/workspaces/types.gen'
 import type { ReactNode } from 'react'
-import { useQuery, useSuspenseQuery } from '@tanstack/react-query'
-import { useDebounce } from 'ahooks'
-import { noop } from 'es-toolkit/function'
-import { useMemo } from 'react'
+import { Button } from '@langgenius/dify-ui/button'
+import { useQuery } from '@tanstack/react-query'
+import { useAtomValue } from 'jotai'
+import { useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { SearchInput } from '@/app/components/base/search-input'
 import { usePluginSettingsAccess } from '@/app/components/plugins/plugin-page/use-reference-setting'
 import { PluginCategoryEnum } from '@/app/components/plugins/types'
+import { STEP_BY_STEP_TOUR_TARGETS } from '@/app/components/step-by-step-tour/target-registry'
+import { workspacePermissionKeysAtom } from '@/context/permission-state'
 import { useMarketplace } from '@/features/marketplace/client'
-import { systemFeaturesQueryOptions } from '@/features/system-features/client'
+import { useCredentialPermissions } from '@/hooks/use-credential-permissions'
 import { consoleQuery } from '@/service/console'
+import { hasPermission } from '@/utils/permission'
 import { UpdateSettingDialog } from '../update-setting-dialog'
-import { ModelTypeEnum } from './declarations'
-import { useDefaultModel } from './hooks'
+import AddProviderDialog from './add-provider-dialog'
 import ModelProviderPageBody from './model-provider-page-body'
-import { useTrialCredits } from './provider-added-card/use-trial-credits'
-import SystemModelSelector from './system-model-selector'
 
-const EMPTY_MODEL_PROVIDERS: ModelProviderSummaryListResponse['data'] = []
-const EMPTY_MODEL_PROVIDER_PLUGINS: ModelProviderSummaryListResponse['plugins'] = {}
-
-type SystemModelConfigStatus =
-  | 'no-provider'
-  | 'none-configured'
-  | 'partially-configured'
-  | 'fully-configured'
+const EMPTY_PROVIDERS: ModelProviderSummaryListResponse['data'] = []
+const EMPTY_PLUGINS: ModelProviderSummaryListResponse['plugins'] = {}
 
 type Props = Readonly<{
   layout?: (parts: { body: ReactNode; toolbar: ReactNode }) => ReactNode
   onOpenMarketplace?: () => void
   onSearchTextChange?: (value: string) => void
   searchText: string
-  stickyToolbar?: boolean
   hideSystemModelSelectorProviderSettingsFooter?: boolean
 }>
-
-const FixedModelProvider = ['langgenius/openai/openai', 'langgenius/anthropic/anthropic']
 
 export type ModelProviderPluginSummary = ModelProviderPluginSummaryResponse & {
   latestVersion?: string
   latestUniqueIdentifier?: string
 }
 
-const ModelProviderPage = ({
+export default function ModelProviderPage({
   layout,
   onOpenMarketplace,
   onSearchTextChange,
   searchText,
-  stickyToolbar,
   hideSystemModelSelectorProviderSettingsFooter,
-}: Props) => {
-  const debouncedSearchText = useDebounce(searchText, { wait: 500 })
+}: Props) {
   const { t } = useTranslation(['modelProvider'])
-  const { canSetPluginPreferences } = usePluginSettingsAccess()
-  const defaultModelQueryOptions = { enabled: canSetPluginPreferences }
-  const { data: textGenerationDefaultModel, isLoading: isTextGenerationDefaultModelLoading } =
-    useDefaultModel(ModelTypeEnum.textGeneration, defaultModelQueryOptions)
-  const { data: embeddingsDefaultModel, isLoading: isEmbeddingsDefaultModelLoading } =
-    useDefaultModel(ModelTypeEnum.textEmbedding, defaultModelQueryOptions)
-  const { data: rerankDefaultModel, isLoading: isRerankDefaultModelLoading } = useDefaultModel(
-    ModelTypeEnum.rerank,
-    defaultModelQueryOptions,
-  )
-  const { data: speech2textDefaultModel, isLoading: isSpeech2textDefaultModelLoading } =
-    useDefaultModel(ModelTypeEnum.speech2text, defaultModelQueryOptions)
-  const { data: ttsDefaultModel, isLoading: isTTSDefaultModelLoading } = useDefaultModel(
-    ModelTypeEnum.tts,
-    defaultModelQueryOptions,
-  )
-  const { data: providerSummary, isLoading: isProviderSummaryLoading } = useQuery(
+  const marketplace = useMarketplace()
+  const { canInstallPlugin, canSetPluginPreferences } = usePluginSettingsAccess()
+  const permissions = useAtomValue(workspacePermissionKeysAtom)
+  const { canCreateCredential, canManageCredential } = useCredentialPermissions()
+  const canAddProvider =
+    (marketplace && canInstallPlugin) ||
+    canCreateCredential ||
+    canManageCredential ||
+    hasPermission(permissions, 'plugin.model_config')
+  const [addProviderOpen, setAddProviderOpen] = useState(false)
+  const [selection, setSelection] = useState<{ provider: string; configureRequest?: number }>()
+  const configureSequenceRef = useRef(0)
+  const addProviderTriggerRef = useRef<HTMLButtonElement>(null)
+  const summaryQuery = useQuery(
     consoleQuery.workspaces.current.modelProviders.summary.get.queryOptions(),
   )
-  const { data: deploymentEdition } = useSuspenseQuery({
-    ...systemFeaturesQueryOptions(),
-    select: ({ deployment_edition }) => deployment_edition,
-  })
-  const isCloud = deploymentEdition === 'CLOUD'
-  const { isPending: isTrialModelsPending } = useQuery(
-    consoleQuery.trialModels.get.queryOptions({ enabled: isCloud }),
-  )
-  const { isLoading: isTrialCreditsLoading } = useTrialCredits()
-  const isLoadingModelProviders =
-    isProviderSummaryLoading || (isCloud && (isTrialModelsPending || isTrialCreditsLoading))
-  const providers = providerSummary?.data ?? EMPTY_MODEL_PROVIDERS
-  const modelProviderPlugins = providerSummary?.plugins ?? EMPTY_MODEL_PROVIDER_PLUGINS
-
+  const providers = summaryQuery.data?.data ?? EMPTY_PROVIDERS
+  const plugins = summaryQuery.data?.plugins ?? EMPTY_PLUGINS
   const marketplacePluginIds = useMemo(
     () =>
-      Object.values(modelProviderPlugins)
+      Object.values(plugins)
         .filter((plugin) => plugin.source === 'marketplace')
         .map((plugin) => plugin.plugin_id),
-    [modelProviderPlugins],
+    [plugins],
   )
-  const { data: latestVersionData } = useQuery(
+  const { data: latestVersions } = useQuery(
     consoleQuery.workspaces.current.plugin.list.latestVersions.post.queryOptions({
       input: { body: { plugin_ids: marketplacePluginIds } },
-      enabled: !!marketplacePluginIds.length,
+      enabled: marketplacePluginIds.length > 0 && canInstallPlugin,
     }),
   )
-  const pluginSummaryMap = useMemo(() => {
-    const map = new Map<string, ModelProviderPluginSummary>()
-    for (const plugin of Object.values(modelProviderPlugins)) {
-      const latestVersion = latestVersionData?.versions[plugin.plugin_id]
-      map.set(plugin.plugin_id, {
+
+  const visibleProviders = useMemo(() => {
+    const query = searchText.trim().toLowerCase()
+    return providers
+      .filter(
+        (provider) =>
+          provider.provider.toLowerCase().includes(query) ||
+          Object.values(provider.label).some((label) => label?.toLowerCase().includes(query)),
+      )
+      .sort(
+        (a, b) =>
+          Number(b.is_configured) - Number(a.is_configured) ||
+          Number(plugins[b.plugin_id]?.source === 'remote') -
+            Number(plugins[a.plugin_id]?.source === 'remote'),
+      )
+  }, [plugins, providers, searchText])
+  const selectedProvider =
+    visibleProviders.find((provider) => provider.provider === selection?.provider) ??
+    visibleProviders[0]
+  const plugin = selectedProvider ? plugins[selectedProvider.plugin_id] : undefined
+  const latestVersion = plugin && latestVersions?.versions[plugin.plugin_id]
+  const pluginSummary = plugin
+    ? {
         ...plugin,
         latestVersion: latestVersion?.version,
         latestUniqueIdentifier: latestVersion?.unique_identifier,
-      })
-    }
-    return map
-  }, [latestVersionData, modelProviderPlugins])
-  const marketplace = useMarketplace()
-  const isDefaultModelLoading =
-    isTextGenerationDefaultModelLoading ||
-    isEmbeddingsDefaultModelLoading ||
-    isRerankDefaultModelLoading ||
-    isSpeech2textDefaultModelLoading ||
-    isTTSDefaultModelLoading
-  const [configuredProviders, notConfiguredProviders] = useMemo(() => {
-    const configuredProviders: ModelProviderSummaryResponse[] = []
-    const notConfiguredProviders: ModelProviderSummaryResponse[] = []
-
-    providers.forEach((provider) => {
-      if (provider.is_configured) {
-        configuredProviders.push(provider)
-      } else {
-        notConfiguredProviders.push(provider)
       }
-    })
+    : undefined
 
-    configuredProviders.sort((a, b) => {
-      if (FixedModelProvider.includes(a.provider) && FixedModelProvider.includes(b.provider))
-        return FixedModelProvider.indexOf(a.provider) - FixedModelProvider.indexOf(b.provider) > 0
-          ? 1
-          : -1
-      else if (FixedModelProvider.includes(a.provider)) return -1
-      else if (FixedModelProvider.includes(b.provider)) return 1
-      return 0
-    })
-
-    return [configuredProviders, notConfiguredProviders]
-  }, [providers])
-
-  const systemModelConfigStatus: SystemModelConfigStatus = useMemo(() => {
-    const defaultModels = [
-      textGenerationDefaultModel,
-      embeddingsDefaultModel,
-      rerankDefaultModel,
-      speech2textDefaultModel,
-      ttsDefaultModel,
-    ]
-    const configuredCount = defaultModels.filter(Boolean).length
-    if (configuredCount === 0 && configuredProviders.length === 0) return 'no-provider'
-    if (configuredCount === 0) return 'none-configured'
-    if (configuredCount < defaultModels.length) return 'partially-configured'
-    return 'fully-configured'
-  }, [
-    configuredProviders,
-    textGenerationDefaultModel,
-    embeddingsDefaultModel,
-    rerankDefaultModel,
-    speech2textDefaultModel,
-    ttsDefaultModel,
-  ])
-  const warningTextKey =
-    systemModelConfigStatus === 'no-provider' || systemModelConfigStatus === 'none-configured'
-      ? 'modelProvider.noneConfigured'
-      : null
-  const showWarning =
-    canSetPluginPreferences &&
-    !isLoadingModelProviders &&
-    !isDefaultModelLoading &&
-    !!warningTextKey
-  const systemModelSelector = (className: string) => {
-    if (!canSetPluginPreferences) return null
-
-    return (
-      <SystemModelSelector
-        className={className}
-        notConfigured={showWarning}
-        isLoading={isDefaultModelLoading}
-        hideProviderSettingsFooter={hideSystemModelSelectorProviderSettingsFooter}
-        onOpenMarketplace={onOpenMarketplace}
-      />
-    )
-  }
-
-  const [filteredConfiguredProviders, filteredNotConfiguredProviders] = useMemo(() => {
-    const filteredConfiguredProviders = configuredProviders.filter(
-      (provider) =>
-        provider.provider.toLowerCase().includes(debouncedSearchText.toLowerCase()) ||
-        Object.values(provider.label).some((text) =>
-          text?.toLowerCase().includes(debouncedSearchText.toLowerCase()),
-        ),
-    )
-    const filteredNotConfiguredProviders = notConfiguredProviders.filter(
-      (provider) =>
-        provider.provider.toLowerCase().includes(debouncedSearchText.toLowerCase()) ||
-        Object.values(provider.label).some((text) =>
-          text?.toLowerCase().includes(debouncedSearchText.toLowerCase()),
-        ),
-    )
-
-    return [filteredConfiguredProviders, filteredNotConfiguredProviders]
-  }, [configuredProviders, debouncedSearchText, notConfiguredProviders])
-  const showEmptyProvider = !isLoadingModelProviders && !configuredProviders.length
-  const showConfiguredProviders = !isLoadingModelProviders && !!filteredConfiguredProviders?.length
-  const showNotConfiguredProviders =
-    !isLoadingModelProviders && !!filteredNotConfiguredProviders?.length
   const toolbar = (
-    <div
-      className={
-        stickyToolbar
-          ? layout
-            ? 'flex w-full items-center justify-between gap-3'
-            : 'sticky top-0 z-10 -mx-6 mb-2 flex items-center justify-between gap-3 bg-components-panel-bg px-6 pb-2'
-          : 'mb-2 flex items-center justify-between gap-3'
-      }
-    >
-      <SearchInput
-        className="w-50 shrink-0"
-        placeholder={t(($) => $['modelProvider.searchModels'], { ns: 'modelProvider' })}
-        value={searchText}
-        onValueChange={onSearchTextChange ?? noop}
-      />
-      <div className="flex shrink-0 items-center justify-end gap-2">
-        <div
-          className={
-            showWarning
-              ? 'relative inline-flex shrink-0 items-center gap-2 overflow-hidden rounded-lg border-[0.5px] border-components-panel-border bg-components-panel-bg-blur py-1 ps-2.5 pe-1 shadow-xs backdrop-blur-[5px]'
-              : 'contents'
-          }
+    <div className="flex w-full flex-wrap items-center justify-end gap-2">
+      {canSetPluginPreferences && <UpdateSettingDialog category={PluginCategoryEnum.model} />}
+      {canAddProvider && (
+        <Button
+          ref={addProviderTriggerRef}
+          variant="primary"
+          onClick={() => setAddProviderOpen(true)}
+          data-step-by-step-tour-target={STEP_BY_STEP_TOUR_TARGETS.integrationModelProviderInstall}
         >
-          {showWarning && (
-            <>
-              <div className="pointer-events-none absolute -inset-px bg-[linear-gradient(119deg,rgba(247,144,9,0.25)_0%,rgba(255,255,255,0)_100%)] opacity-40" />
-              <div className="relative flex shrink-0 items-center gap-1">
-                <span
-                  aria-hidden
-                  className="i-ri-alert-fill size-4 shrink-0 text-text-warning-secondary"
-                />
-                <span
-                  className="shrink-0 system-sm-medium whitespace-nowrap text-text-primary"
-                  title={t(($) => $[warningTextKey], { ns: 'modelProvider' })}
-                >
-                  {t(($) => $[warningTextKey], { ns: 'modelProvider' })}
-                </span>
-              </div>
-            </>
-          )}
-          <div className={showWarning ? 'relative shrink-0' : 'contents'}>
-            {systemModelSelector(
-              showWarning ? 'h-6 px-1.5 text-xs font-medium' : 'h-8 px-3 system-sm-medium',
-            )}
-          </div>
-        </div>
-        {canSetPluginPreferences && <UpdateSettingDialog category={PluginCategoryEnum.model} />}
-      </div>
+          <span aria-hidden className="i-ri-add-line size-4" />
+          {t(($) => $['modelProvider.addProvider'])}
+        </Button>
+      )}
     </div>
   )
 
   const body = (
     <ModelProviderPageBody
       providers={providers}
-      filteredConfiguredProviders={filteredConfiguredProviders}
-      filteredNotConfiguredProviders={filteredNotConfiguredProviders}
-      isLoadingModelProviders={isLoadingModelProviders}
-      showEmptyProvider={showEmptyProvider}
-      showConfiguredProviders={showConfiguredProviders}
-      showNotConfiguredProviders={showNotConfiguredProviders}
-      marketplace={marketplace}
+      visibleProviders={visibleProviders}
+      selectedProvider={selectedProvider}
+      pluginSummary={pluginSummary}
+      configureRequest={
+        selectedProvider?.provider === selection?.provider ? selection?.configureRequest : undefined
+      }
+      onConfigureRequestHandled={(request) =>
+        setSelection((current) =>
+          current?.configureRequest === request ? { provider: current.provider } : current,
+        )
+      }
+      onSelectProvider={(provider) => setSelection({ provider })}
       searchText={searchText}
-      pluginSummaryMap={pluginSummaryMap}
+      onSearchTextChange={onSearchTextChange ?? (() => {})}
+      isLoading={summaryQuery.isPending}
+      isError={summaryQuery.isError && !summaryQuery.data}
+      onRetry={() => void summaryQuery.refetch()}
+      canSetPluginPreferences={canSetPluginPreferences}
+      hideSystemModelSelectorProviderSettingsFooter={hideSystemModelSelectorProviderSettingsFooter}
       onOpenMarketplace={onOpenMarketplace}
     />
   )
 
-  if (layout)
-    return <div className="relative flex min-h-0 flex-1 flex-col">{layout({ body, toolbar })}</div>
-
   return (
-    <div className="relative">
-      {toolbar}
-      {body}
+    <div className="relative flex min-h-0 flex-1 flex-col">
+      {layout ? (
+        layout({ body, toolbar })
+      ) : (
+        <>
+          {toolbar}
+          {body}
+        </>
+      )}
+      {canAddProvider && (
+        <AddProviderDialog
+          triggerRef={addProviderTriggerRef}
+          marketplace={marketplace}
+          onOpenMarketplace={onOpenMarketplace}
+          providers={providers}
+          open={addProviderOpen}
+          onOpenChange={setAddProviderOpen}
+          onConfigure={(provider) => {
+            onSearchTextChange?.('')
+            setSelection({ provider, configureRequest: ++configureSequenceRef.current })
+          }}
+        />
+      )}
     </div>
   )
 }
-
-export default ModelProviderPage

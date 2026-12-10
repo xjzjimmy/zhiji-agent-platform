@@ -132,7 +132,7 @@ async def _read_media(
     """
     config = Config.model_validate(deps.layers[name]["config"])
     hint = (
-        " Use workspace commands or `dify-agent file download` to inspect, resize, transcode or extract pages first."
+        " Use workspace commands or `zhiji-agent file download` to inspect, resize, transcode or extract pages first."
         if config.shell
         else " Proceed without direct media inspection."
     )

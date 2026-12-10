@@ -53,7 +53,7 @@ export function ContinueWorkItem({ app }: ContinueWorkItemProps) {
     isRbacEnabled,
   })
   const cardClassName = cn(
-    'relative flex min-w-0 items-center gap-3 overflow-hidden rounded-xl border-[0.5px] border-components-panel-border bg-components-panel-bg px-4 pt-4 pb-4 text-start shadow-xs shadow-shadow-shadow-3',
+    'relative flex min-w-0 items-center gap-3 overflow-hidden rounded-[20px] border border-components-card-border bg-components-card-bg px-4 pt-4 pb-4 text-start shadow-xs shadow-shadow-shadow-3',
     isPreviewOnly && 'cursor-not-allowed opacity-60',
   )
 
@@ -108,7 +108,7 @@ export function ContinueWorkItem({ app }: ContinueWorkItemProps) {
           type="button"
           aria-labelledby={`${appNameId} ${appModeId}`}
           aria-describedby={appMetadataId}
-          className="absolute inset-0 z-10 cursor-not-allowed touch-manipulation appearance-none rounded-xl border-0 bg-transparent p-0 outline-hidden focus-visible:inset-ring-2 focus-visible:inset-ring-state-accent-solid"
+          className="absolute inset-0 z-10 cursor-not-allowed touch-manipulation appearance-none rounded-[20px] border-0 bg-transparent p-0 outline-hidden focus-visible:inset-ring-2 focus-visible:inset-ring-state-accent-solid"
           onClick={showPreviewOnlyAccessWarning}
         />
         {cardContent}
@@ -125,7 +125,7 @@ export function ContinueWorkItem({ app }: ContinueWorkItemProps) {
         onFocus={() => setIsPrefetchEnabled(true)}
         aria-labelledby={`${appNameId} ${appModeId}`}
         aria-describedby={appMetadataId}
-        className="absolute inset-0 z-10 touch-manipulation rounded-xl outline-hidden focus-visible:inset-ring-2 focus-visible:inset-ring-state-accent-solid"
+        className="absolute inset-0 z-10 touch-manipulation rounded-[20px] outline-hidden focus-visible:inset-ring-2 focus-visible:inset-ring-state-accent-solid"
       />
       {cardContent}
     </div>

@@ -46,12 +46,14 @@ from core.app.entities.app_invoke_entities import (
     DifyRunContext,
     InvokeFrom,
     UserFrom,
+    workbench_task_owner,
 )
 from core.credit_usage import CreditUsageAppType
 from core.db.session_factory import session_factory
 from extensions.ext_database import db
 from extensions.tracing import application_tracing_hooks, create_trace_scope
 from factories import file_factory
+from graphon.file import FileTransferMethod, FileType, FileUploadConfig
 from models import Account, App, AppModelConfig, Conversation, EndUser, Message, MessageAnnotation
 from models.agent import (
     APP_BACKED_AGENT_SOURCES,
@@ -71,6 +73,28 @@ from services.agent.workspace_service import AgentWorkspaceService, WorkspaceOwn
 from services.conversation_service import ConversationService
 
 logger = logging.getLogger(__name__)
+
+_STANDARD_UPLOAD_TYPES = {FileType.DOCUMENT, FileType.IMAGE, FileType.AUDIO, FileType.VIDEO}
+_ARCHIVE_UPLOAD_EXTENSIONS = (".zip", ".apk")
+
+
+def _agent_chat_file_upload_config(config: Mapping[str, Any], invoke_from: InvokeFrom) -> FileUploadConfig | None:
+    """Extend the default Console upload policy to archives while preserving custom Agent policies."""
+    file_upload_config = FileUploadConfigManager.convert(config, is_vision=True)
+    if (
+        file_upload_config is None
+        or not invoke_from.runs_as_account()
+        or set(file_upload_config.allowed_file_types or ()) != _STANDARD_UPLOAD_TYPES
+        or FileTransferMethod.LOCAL_FILE not in (file_upload_config.allowed_file_upload_methods or ())
+    ):
+        return file_upload_config
+
+    return file_upload_config.model_copy(
+        update={
+            "allowed_file_types": [*(file_upload_config.allowed_file_types or ()), FileType.CUSTOM],
+            "allowed_file_extensions": list(_ARCHIVE_UPLOAD_EXTENSIONS),
+        }
+    )
 
 
 class AgentAppGenerator(MessageBasedAppGenerator):
@@ -129,7 +153,7 @@ class AgentAppGenerator(MessageBasedAppGenerator):
         model_conf = ModelConfigConverter.convert(app_config)
         with self._bind_file_access_scope(tenant_id=app_model.tenant_id, user=user, invoke_from=invoke_from):
             file_upload_config = (
-                FileUploadConfigManager.convert(app_config.app_model_config_dict, is_vision=True) if raw_files else None
+                _agent_chat_file_upload_config(app_config.app_model_config_dict, invoke_from) if raw_files else None
             )
             file_objs = (
                 file_factory.build_from_mappings(
@@ -183,11 +207,16 @@ class AgentAppGenerator(MessageBasedAppGenerator):
             application_generate_entity,
             conversation,
             session=session,
+            webapp_authenticated=args.get("webapp_authenticated") if invoke_from == InvokeFrom.WEB_APP else None,
         )
 
         queue_manager = MessageBasedAppQueueManager(
             task_id=application_generate_entity.task_id,
-            user_id=application_generate_entity.user_id,
+            user_id=(
+                workbench_task_owner(app_model.tenant_id, app_model.id, user.id)
+                if invoke_from == InvokeFrom.EXPLORE
+                else application_generate_entity.user_id
+            ),
             invoke_from=application_generate_entity.invoke_from,
             conversation_id=conversation.id,
             app_mode=conversation.mode,

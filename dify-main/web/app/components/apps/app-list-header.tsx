@@ -80,8 +80,14 @@ export function AppListHeader({
   return (
     <StudioListHeader
       title={
-        <div className="flex items-center">
-          <h1 id={titleId} className="text-[18px]/[21.6px] font-semibold text-text-primary">
+        <div className="flex min-w-0 items-center gap-3">
+          <span aria-hidden className="platform-page-icon">
+            <span className="i-ri-flow-chart size-5" />
+          </span>
+          <h1
+            id={titleId}
+            className="min-w-0 truncate text-2xl font-semibold tracking-tight text-text-primary sm:text-[26px]"
+          >
             Workflow
           </h1>
         </div>

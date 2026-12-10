@@ -53,6 +53,7 @@ type ChatInputAreaProps = {
   footerNotice?: ReactNode
   footerNoticeTooltip?: ReactNode
   autoFocus?: boolean
+  sessionAppearance?: boolean
   /**
    * Controls whether pressing Enter sends the message.
    * - true (default): Enter sends, Shift+Enter inserts newline
@@ -86,6 +87,7 @@ const ChatInputArea = ({
   footerNotice,
   footerNoticeTooltip,
   autoFocus = true,
+  sessionAppearance,
   sendOnEnter = true,
 }: ChatInputAreaProps) => {
   const footerNoticeLabelId = useId()
@@ -287,27 +289,48 @@ const ChatInputArea = ({
       sendButtonLoading={sendButtonLoading}
       disabled={!canSend}
       theme={theme}
+      sessionAppearance={sessionAppearance}
     />
   )
   const shouldShowFooterNotice = footerNotice !== undefined && footerNotice !== null
   const shouldShowFooterNoticeTooltip =
     footerNoticeTooltip !== undefined && footerNoticeTooltip !== null
+  const inlineOperation = sessionAppearance || !isMultipleLine
   return (
     <>
       <div
         className={cn(
-          'pointer-events-auto relative z-10 overflow-hidden rounded-xl border border-components-chat-input-border bg-components-panel-bg-blur pb-2.25 shadow-md',
+          'pointer-events-auto relative z-10',
+          !sessionAppearance &&
+            'overflow-hidden rounded-xl border border-components-chat-input-border bg-components-panel-bg-blur pb-2.25 shadow-md',
           isDragActive &&
             'border border-dashed border-components-option-card-option-selected-border',
           disabled && 'pointer-events-none border-components-panel-border opacity-50 shadow-none',
         )}
       >
-        <div className="px-2.25 pt-2.25">
+        <div className={cn(!sessionAppearance && 'px-2.25 pt-2.25')}>
           <FileListInChatInput fileConfig={visionConfig!} />
         </div>
-        <div className="relative max-h-39.5 overflow-x-hidden overflow-y-auto px-2.25">
-          <div ref={wrapperRef} className="flex items-center justify-between">
-            <div className="relative flex w-full grow items-center">
+        <div
+          className={cn(
+            'relative',
+            !sessionAppearance && 'max-h-39.5 overflow-x-hidden overflow-y-auto px-2.25',
+          )}
+        >
+          <div
+            ref={wrapperRef}
+            className={cn(
+              'flex justify-between',
+              sessionAppearance ? 'items-end gap-3' : 'items-center',
+            )}
+          >
+            <div
+              className={cn(
+                'relative flex w-full grow items-center',
+                sessionAppearance &&
+                  'min-w-0 rounded-xl border-2 border-components-chat-input-border bg-components-card-bg px-3 py-2.5 focus-within:border-text-tertiary',
+              )}
+            >
               <div
                 ref={textValueRef}
                 className="pointer-events-none invisible absolute size-auto p-1 body-lg-regular leading-6 whitespace-pre"
@@ -326,6 +349,7 @@ const ChatInputArea = ({
                 }}
                 className={cn(
                   'w-full resize-none bg-transparent p-1 body-lg-regular leading-6 text-text-primary outline-hidden',
+                  sessionAppearance && 'p-0 placeholder:text-text-tertiary',
                 )}
                 placeholder={
                   !readonly && customPlaceholder?.trim()
@@ -341,6 +365,7 @@ const ChatInputArea = ({
                 // oxlint-disable-next-line jsx-a11y/no-autofocus -- Existing chat behavior focuses the composer as soon as it opens.
                 autoFocus={autoFocus}
                 minRows={1}
+                maxRows={sessionAppearance ? 6 : undefined}
                 value={query}
                 onChange={(e) => handleQueryChange(e.target.value)}
                 onKeyDown={handleKeyDown}
@@ -355,7 +380,7 @@ const ChatInputArea = ({
                 disabled={disabled}
               />
             </div>
-            {!isMultipleLine && operation}
+            {inlineOperation && operation}
           </div>
         </div>
         {showVoiceInput && speechToTextTarget && (
@@ -370,7 +395,7 @@ const ChatInputArea = ({
             />
           </div>
         )}
-        {isMultipleLine && <div className="px-2.25">{operation}</div>}
+        {!inlineOperation && <div className="px-2.25">{operation}</div>}
       </div>
       {shouldShowFooterNotice && (
         <div className="m-1 mt-0 -translate-y-2 rounded-b-[10px] border-s border-e border-b border-components-panel-border-subtle bg-util-colors-indigo-indigo-50 px-2.5 py-2 pt-4">

@@ -329,7 +329,7 @@ export function Banner({ banners }: BannerProps) {
   if (banners.length === 0) return null
 
   return (
-    <div className="relative flex w-full flex-col items-start px-8 pb-4">
+    <div className="relative flex w-full flex-col items-start px-4 pb-4 sm:px-8">
       <Carousel
         opts={CAROUSEL_OPTIONS}
         plugins={carouselPlugins}

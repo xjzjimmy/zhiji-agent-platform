@@ -1,8 +1,8 @@
 import type { FileUpload } from '@/app/components/base/features/types'
-import { FILE_EXTS } from '@/app/components/base/prompt-editor/constants'
 import { SupportUploadFileTypes } from '@/app/components/workflow/types'
 import { useFile } from './hooks'
 import { useStore } from './store'
+import { getSupportFileExtensionList } from './utils'
 
 type FileInputProps = {
   fileConfig: FileUpload
@@ -27,9 +27,14 @@ const FileInput = ({ fileConfig }: FileInputProps) => {
 
   const allowedFileTypes = fileConfig.allowed_file_types
   const isCustom = allowedFileTypes?.includes(SupportUploadFileTypes.custom)
-  const exts = isCustom
-    ? fileConfig.allowed_file_extensions || []
-    : (allowedFileTypes?.map((type) => FILE_EXTS[type]) || []).flat().map((item) => `.${item}`)
+  const exts =
+    isCustom && !fileConfig.allowMixedFileTypes
+      ? fileConfig.allowed_file_extensions || []
+      : getSupportFileExtensionList(
+          allowedFileTypes || [],
+          fileConfig.allowed_file_extensions || [],
+          fileConfig.allowMixedFileTypes,
+        ).map((item) => `.${item}`)
   const accept = exts.join(',')
 
   return (

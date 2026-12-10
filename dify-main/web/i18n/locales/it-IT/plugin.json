@@ -146,7 +146,7 @@
   "detailPanel.toolSelector.unsupportedContent2": "Fare clic per cambiare versione.",
   "detailPanel.toolSelector.unsupportedMCPTool": "La versione attualmente selezionata del plugin strategia agente non supporta gli strumenti MCP.",
   "detailPanel.toolSelector.unsupportedTitle": "Azione non supportata",
-  "difyVersionNotCompatible": "L'attuale versione di Dify non è compatibile con questo plugin, si prega di aggiornare alla versione minima richiesta: {{minimalDifyVersion}}",
+  "difyVersionNotCompatible": "L'attuale versione di Zhiji non è compatibile con questo plugin, si prega di aggiornare alla versione minima richiesta: {{minimalDifyVersion}}",
   "endpointsEnabled": "{{num}} set di endpoint abilitati",
   "error.fetchReleasesError": "Impossibile recuperare le release. Riprova più tardi.",
   "error.inValidGitHubUrl": "URL GitHub non valido. Inserisci un URL valido nel formato: https://github.com/owner/repo",

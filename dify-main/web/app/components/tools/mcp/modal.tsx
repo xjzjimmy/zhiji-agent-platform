@@ -1,6 +1,7 @@
 'use client'
 
 import type { FC } from 'react'
+import type { MCPNameRegistration } from './registration'
 import type { IconPickerValue } from '@/app/components/base/icon-picker'
 import type { ToolWithProvider } from '@/app/components/workflow/types'
 import type { AppIconType } from '@/types/app'
@@ -64,25 +65,30 @@ type MCPModalConfirmPayload = {
 
 type DuplicateAppModalProps = {
   data?: ToolWithProvider
+  nameRegistration?: MCPNameRegistration
   show: boolean
   onConfirm: (info: MCPModalConfirmPayload) => void
   onHide: () => void
 }
 
-type MCPModalContentProps = {
-  data?: ToolWithProvider
-  onConfirm: (info: MCPModalConfirmPayload) => void
-  onHide: () => void
-}
+type MCPModalContentProps = Omit<DuplicateAppModalProps, 'show'>
 
-const MCPModalContent: FC<MCPModalContentProps> = ({ data, onConfirm, onHide }) => {
+const MCPModalContent: FC<MCPModalContentProps> = ({
+  data,
+  nameRegistration,
+  onConfirm,
+  onHide,
+}) => {
   const { t } = useTranslation(['common', 'tools'])
   const serverUrlInputId = useId()
   const nameInputId = useId()
+  const nameErrorId = useId()
   const serverIdentifierInputId = useId()
   const serverIdentifierDescriptionId = useId()
 
   const { isCreate, originalServerUrl, originalServerID, state, actions } = useMCPModalForm(data)
+  const nameConflict =
+    isCreate && nameRegistration?.name === state.name ? nameRegistration : undefined
 
   const { data: systemFeatures } = useSuspenseQuery(systemFeaturesQueryOptions())
   // SAML has no refresh_token model, so the enterprise side can't mint
@@ -151,7 +157,7 @@ const MCPModalContent: FC<MCPModalContentProps> = ({ data, onConfirm, onHide }) 
   }
 
   const isSubmitDisabled =
-    !state.name || !state.url || !state.serverIdentifier || state.isFetchingIcon
+    !state.name || !state.url || !state.serverIdentifier || state.isFetchingIcon || !!nameConflict
 
   return (
     <>
@@ -206,10 +212,23 @@ const MCPModalContent: FC<MCPModalContentProps> = ({ data, onConfirm, onHide }) 
               </div>
               <Input
                 id={nameInputId}
+                aria-describedby={nameConflict ? nameErrorId : undefined}
+                aria-invalid={nameConflict ? true : undefined}
                 value={state.name}
                 onChange={(e) => actions.setName(e.target.value)}
                 placeholder={t(($) => $['mcp.modal.namePlaceholder'], { ns: 'tools' })}
               />
+              {nameConflict && (
+                <p id={nameErrorId} className="mt-1 body-xs-regular text-text-destructive">
+                  {t(($) => $['mcp.modal.registeredNameConflict'], {
+                    ns: 'tools',
+                    name: nameConflict.name,
+                    status: nameConflict.is_team_authorization
+                      ? t(($) => $['auth.authorized'], { ns: 'tools' })
+                      : t(($) => $['auth.unauthorized'], { ns: 'tools' }),
+                  })}
+                </p>
+              )}
             </div>
             <div className="pt-2">
               <IconPicker value={state.appIcon} onValueChange={handleIconSelect}>
@@ -377,7 +396,13 @@ const MCPModalContent: FC<MCPModalContentProps> = ({ data, onConfirm, onHide }) 
  * Uses a keyed inner component to ensure form state resets when switching
  * between create mode and edit mode with different data.
  */
-const MCPModal: FC<DuplicateAppModalProps> = ({ data, show, onConfirm, onHide }) => {
+const MCPModal: FC<DuplicateAppModalProps> = ({
+  data,
+  nameRegistration,
+  show,
+  onConfirm,
+  onHide,
+}) => {
   // Use data ID as key to reset form state when switching between items
   const formKey = data?.id ?? 'create'
 
@@ -390,7 +415,13 @@ const MCPModal: FC<DuplicateAppModalProps> = ({ data, show, onConfirm, onHide })
       }}
     >
       <DialogContent className="w-130">
-        <MCPModalContent key={formKey} data={data} onConfirm={onConfirm} onHide={onHide} />
+        <MCPModalContent
+          key={formKey}
+          data={data}
+          nameRegistration={nameRegistration}
+          onConfirm={onConfirm}
+          onHide={onHide}
+        />
       </DialogContent>
     </Dialog>
   )

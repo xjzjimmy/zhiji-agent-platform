@@ -146,7 +146,7 @@
   "detailPanel.toolSelector.unsupportedContent2": "バージョンを切り替えるにはクリックしてください。",
   "detailPanel.toolSelector.unsupportedMCPTool": "現在選択されているエージェント戦略プラグインのバージョンはMCPツールをサポートしていません。",
   "detailPanel.toolSelector.unsupportedTitle": "サポートされていないアクション",
-  "difyVersionNotCompatible": "現在の Dify バージョンはこのプラグインと互換性がありません。最小バージョンは{{minimalDifyVersion}}です。",
+  "difyVersionNotCompatible": "現在の Zhiji バージョンはこのプラグインと互換性がありません。最小バージョンは{{minimalDifyVersion}}です。",
   "endpointsEnabled": "{{num}} セットのエンドポイントが有効になりました",
   "error.fetchReleasesError": "リリースを取得できません。後でもう一度お試しください。",
   "error.inValidGitHubUrl": "無効な GitHub URL です。有効な URL を次の形式で入力してください：https://github.com/owner/repo",

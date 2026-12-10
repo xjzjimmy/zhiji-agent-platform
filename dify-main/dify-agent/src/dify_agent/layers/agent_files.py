@@ -147,7 +147,7 @@ async def upload_sandbox_path(shell_session: ShellSession, path: str, *, timeout
     results raise ValueError; no file bytes cross the shell result boundary.
     """
     result = await shell_session.run_remote_script_complete(
-        f"dify-agent file upload --no-download-link -- {shlex.quote(path)}",
+        f"zhiji-agent file upload --no-download-link -- {shlex.quote(path)}",
         timeout=timeout,
         inject_agent_stub_env=True,
     )

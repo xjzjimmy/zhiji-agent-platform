@@ -32,6 +32,7 @@ type Props = Readonly<{
   payload: PluginManifestInMarket | Plugin
   onCancel: () => void
   onStartToInstall?: () => void
+  onInstallTaskStarted?: (taskId: string) => void
   onTaskStarted: () => void
   onInstalled: (notRefresh?: boolean) => void
   onFailed: (message?: string) => void
@@ -42,6 +43,7 @@ const Installed: FC<Props> = ({
   payload,
   onCancel,
   onStartToInstall,
+  onInstallTaskStarted,
   onTaskStarted,
   onInstalled,
   onFailed,
@@ -101,6 +103,12 @@ const Installed: FC<Props> = ({
 
       if (isInstalled) {
         onInstalled()
+        return
+      }
+
+      if (onInstallTaskStarted && taskId) {
+        onInstallTaskStarted(taskId)
+        onTaskStarted()
         return
       }
 

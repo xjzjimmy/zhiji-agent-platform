@@ -20,6 +20,8 @@ type InstallFromMarketplaceProps = {
   isBundle?: boolean
   dependencies?: Dependency[]
   installContextCategory?: PluginCategoryEnum
+  onInstalled?: () => void
+  onInstallTaskStarted?: (taskId: string) => void
   onSuccess: () => void
   onClose: () => void
 }
@@ -30,6 +32,8 @@ const InstallFromMarketplace: React.FC<InstallFromMarketplaceProps> = ({
   isBundle,
   dependencies,
   installContextCategory,
+  onInstalled,
+  onInstallTaskStarted,
   onSuccess,
   onClose,
 }) => {
@@ -57,8 +61,9 @@ const InstallFromMarketplace: React.FC<InstallFromMarketplaceProps> = ({
       setStep(InstallStep.installed)
       if (!notRefresh) refreshPluginList(manifest)
       setIsInstalling(false)
+      onInstalled?.()
     },
-    [manifest, refreshPluginList, setIsInstalling],
+    [manifest, onInstalled, refreshPluginList, setIsInstalling],
   )
 
   const handleFailed = useCallback(
@@ -107,6 +112,7 @@ const InstallFromMarketplace: React.FC<InstallFromMarketplaceProps> = ({
                 onInstalled={handleInstalled}
                 onFailed={handleFailed}
                 onStartToInstall={handleStartToInstall}
+                onInstallTaskStarted={onInstallTaskStarted}
                 onTaskStarted={foldIntoTaskTrigger}
               />
             )}

@@ -8,7 +8,7 @@ import { HomeIntroSkeleton } from './home-intro'
 
 function HomeTemplateCardSkeleton() {
   return (
-    <div className="col-span-1 flex h-35.5 flex-col overflow-hidden rounded-xl border-[0.5px] border-components-panel-border bg-components-panel-on-panel-item-bg pb-3 shadow-xs shadow-shadow-shadow-3">
+    <div className="col-span-1 flex h-35.5 flex-col overflow-hidden rounded-2xl border border-components-card-border bg-components-card-bg pb-3 shadow-xs shadow-shadow-shadow-3">
       <div className="flex shrink-0 items-center gap-3 px-4 pt-4 pb-2">
         <div className="relative shrink-0">
           <SkeletonRectangle className="my-0 size-10 shrink-0 animate-pulse rounded-lg" />
@@ -41,11 +41,11 @@ function HomeRecommendationsSkeleton() {
           <SkeletonRectangle className="my-0 h-6 w-48 animate-pulse" />
         </div>
       </div>
-      <div className={cn('gap-2.5 pt-2', MAIN_NAV_APP_CARD_GRID_CLASS_NAME)}>
+      <div className={cn('gap-3 pt-2', MAIN_NAV_APP_CARD_GRID_CLASS_NAME)}>
         {Array.from({ length: 4 }, (_, index) => (
           <div
             key={index}
-            className="rounded-xl border-[0.5px] border-components-panel-border-subtle bg-components-panel-on-panel-item-bg px-4 py-4 shadow-md"
+            className="rounded-[20px] border border-components-card-border bg-components-card-bg p-4 shadow-xs shadow-shadow-shadow-3"
           >
             <SkeletonRow className="gap-3">
               <SkeletonRectangle className="my-0 size-10 shrink-0 animate-pulse rounded-lg" />
@@ -64,13 +64,13 @@ function HomeRecommendationsSkeleton() {
 function HomeTemplatesHeaderSkeletonBody() {
   return (
     <div className="sticky top-0 z-10 bg-background-body">
-      <div className="flex items-center gap-2 px-8 pt-6">
+      <div className="flex items-center gap-2 px-4 pt-6 sm:px-8">
         <div className="min-w-0 flex-1">
           <SkeletonRectangle className="my-0 h-6 w-32 animate-pulse" />
         </div>
         <SkeletonRectangle className="my-0 h-4 w-20 shrink-0 animate-pulse" />
       </div>
-      <div className="flex items-start justify-between gap-2 px-8 pt-3 pb-3">
+      <div className="flex items-start justify-between gap-2 px-4 pt-3 pb-3 sm:px-8">
         <div className="flex min-w-0 flex-1 gap-1">
           {Array.from({ length: 4 }, (_, index) => (
             <SkeletonRectangle key={index} className="my-0 h-8 w-24 animate-pulse rounded-lg" />
@@ -84,7 +84,9 @@ function HomeTemplatesHeaderSkeletonBody() {
 
 function HomeTemplatesSkeletonBody() {
   return (
-    <div className={cn('shrink-0 content-start gap-2.5 px-8', MAIN_NAV_APP_CARD_GRID_CLASS_NAME)}>
+    <div
+      className={cn('shrink-0 content-start gap-3 px-4 sm:px-8', MAIN_NAV_APP_CARD_GRID_CLASS_NAME)}
+    >
       {Array.from({ length: 8 }, (_, index) => (
         <HomeTemplateCardSkeleton key={index} />
       ))}
@@ -94,7 +96,7 @@ function HomeTemplatesSkeletonBody() {
 
 function HomeBannerSkeleton() {
   return (
-    <div className="relative flex w-full flex-col items-start px-8 pb-4">
+    <div className="relative flex w-full flex-col items-start px-4 pb-4 sm:px-8">
       <div className="@container/banner w-full">
         <SkeletonRectangle className="my-0 h-56 w-full animate-pulse rounded-2xl @min-[996px]/banner:h-46" />
       </div>
@@ -109,7 +111,7 @@ export function HomeSkeleton({ showBanner }: { showBanner: boolean }) {
     <div role="status" aria-label={t(($) => $.loading, { ns: 'common' })} className="contents">
       <HomeIntroSkeleton />
       {showBanner && <HomeBannerSkeleton />}
-      <section className="px-8 pb-5">
+      <section className="px-4 pb-5 sm:px-8">
         <HomeRecommendationsSkeleton />
       </section>
       <HomeTemplatesHeaderSkeletonBody />

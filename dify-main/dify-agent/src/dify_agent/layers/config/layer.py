@@ -30,42 +30,42 @@ from dify_agent.layers.config.configs import (
 from dify_agent.layers.shell.layer import Capability as ShellCapability, ShellSession
 
 _CONFIG_CONTEXT_HEADING = "Current Agent config manifest for this run:"
-_CONFIG_CONTEXT_COMMAND = "dify-agent config manifest"
-_CONFIG_CLI_USAGE_PROMPT = """`dify-agent` is an installed CLI tool in the shell environment. Use it directly in shell_run scripts.
+_CONFIG_CONTEXT_COMMAND = "zhiji-agent config manifest"
+_CONFIG_CLI_USAGE_PROMPT = """`zhiji-agent` is an installed CLI tool in the shell environment. Use it directly in shell_run scripts.
 
-The command outputs below are generated from the `dify-agent` CLI available in this run. Use them as the source of truth
+The command outputs below are generated from the `zhiji-agent` CLI available in this run. Use them as the source of truth
 for command names, arguments, and options.
 
 Config persistence rules:
 
 - Local shell edits to config files, skills, env, notes, or the prompt are not saved by themselves.
-- To persist an Agent config change, run the matching `dify-agent config ...` mutation command.
+- To persist an Agent config change, run the matching `zhiji-agent config ...` mutation command.
 - Mutation commands are available only when the manifest shows `config_version.kind` as `build_draft` and
   `config_version.writable` as true.
 - `config prompt pull` reads the raw system prompt, including unexpanded mention markers. Edit the local file and
   run `config prompt push` to persist it. Only subsequent run requests built from that draft use the saved prompt;
   already-built run requests keep their prompt."""
 _CONFIG_CLI_HELP_COMMANDS: dict[str, tuple[str, ...]] = {
-    "dify-agent config --help": ("config",),
-    "dify-agent config manifest --help": ("config", "manifest"),
-    "dify-agent config skills pull --help": ("config", "skills", "pull"),
-    "dify-agent config files pull --help": ("config", "files", "pull"),
-    "dify-agent config note pull --help": ("config", "note", "pull"),
-    "dify-agent config prompt pull --help": ("config", "prompt", "pull"),
+    "zhiji-agent config --help": ("config",),
+    "zhiji-agent config manifest --help": ("config", "manifest"),
+    "zhiji-agent config skills pull --help": ("config", "skills", "pull"),
+    "zhiji-agent config files pull --help": ("config", "files", "pull"),
+    "zhiji-agent config note pull --help": ("config", "note", "pull"),
+    "zhiji-agent config prompt pull --help": ("config", "prompt", "pull"),
 }
 _CONFIG_CLI_MUTATION_HELP_COMMANDS: dict[str, tuple[str, ...]] = {
-    "dify-agent config note push --help": ("config", "note", "push"),
-    "dify-agent config prompt push --help": ("config", "prompt", "push"),
-    "dify-agent config env push --help": ("config", "env", "push"),
-    "dify-agent config files push --help": ("config", "files", "push"),
-    "dify-agent config files delete --help": ("config", "files", "delete"),
-    "dify-agent config skills push --help": ("config", "skills", "push"),
-    "dify-agent config skills delete --help": ("config", "skills", "delete"),
+    "zhiji-agent config note push --help": ("config", "note", "push"),
+    "zhiji-agent config prompt push --help": ("config", "prompt", "push"),
+    "zhiji-agent config env push --help": ("config", "env", "push"),
+    "zhiji-agent config files push --help": ("config", "files", "push"),
+    "zhiji-agent config files delete --help": ("config", "files", "delete"),
+    "zhiji-agent config skills push --help": ("config", "skills", "push"),
+    "zhiji-agent config skills delete --help": ("config", "skills", "delete"),
 }
 _AGENT_FILE_CLI_HELP_COMMANDS: dict[str, tuple[str, ...]] = {
-    "dify-agent file upload --help": ("file", "upload"),
-    "dify-agent file public-url --help": ("file", "public-url"),
-    "dify-agent file download --help": ("file", "download"),
+    "zhiji-agent file upload --help": ("file", "upload"),
+    "zhiji-agent file public-url --help": ("file", "public-url"),
+    "zhiji-agent file download --help": ("file", "download"),
 }
 _READ_SKILL_TOOL_PROMPT = (
     "Use read_config_skill_md(name) to read a configured skill's full SKILL.md. "
@@ -114,7 +114,7 @@ class Capability(AbstractCapability[Deps]):
 
         @toolset.tool(name="read_config_skill_md", prepare=hide_without_skills)
         async def read_config_skill_md(ctx: RunContext[Deps], name: str) -> str:
-            """Pull a configured skill into ./.dify_conf/skills/<name> and return its full SKILL.md.
+            """Pull a configured skill into ./.zhiji_conf/skills/<name> and return its full SKILL.md.
 
             Bundled files are extracted alongside SKILL.md without persisting outputs to runtime State.
             """
@@ -161,7 +161,7 @@ class _ConfigContext:
             output = self.runtime_state.pulled_skill_outputs.get(name)
             if output is None:
                 continue
-            command = f"dify-agent config skills pull {shlex.quote(name)}"
+            command = f"zhiji-agent config skills pull {shlex.quote(name)}"
             loaded_skill_sections.append(
                 f"Name: {name}\nPull command output for this run:\n{_format_command_output(command, output)}"
             )
@@ -173,7 +173,7 @@ class _ConfigContext:
             output = self.runtime_state.pulled_file_outputs.get(name)
             if output is None:
                 continue
-            command = f"dify-agent config files pull {shlex.quote(name)}"
+            command = f"zhiji-agent config files pull {shlex.quote(name)}"
             mentioned_file_sections.append(
                 f"Name: {name}\nPull command output for this run:\n{_format_command_output(command, output)}"
             )
@@ -205,7 +205,7 @@ class _ConfigContext:
         command_sections = [
             _format_command_output(command, render_agent_stub_cli_help(args)) for command, args in commands.items()
         ]
-        return "Agent config CLI reference for installed `dify-agent`:\n" + "\n\n".join(command_sections)
+        return "Agent config CLI reference for installed `zhiji-agent`:\n" + "\n\n".join(command_sections)
 
     def _format_agent_file_cli_help(self) -> str:
         command_sections = [
@@ -213,7 +213,7 @@ class _ConfigContext:
             for command, args in _AGENT_FILE_CLI_HELP_COMMANDS.items()
         ]
         return (
-            "Agent file CLI reference for installed `dify-agent`:\n"
+            "Agent file CLI reference for installed `zhiji-agent`:\n"
             + "\n\n".join(command_sections)
             + f"\n\n{_AGENT_FILE_UPLOAD_REPLY_HINT}"
         )
@@ -242,7 +242,7 @@ class _ConfigContext:
             self.runtime_state.pulled_file_outputs = _parse_file_pull_outputs(output, names)
 
     async def read_skill_md(self, name: str) -> str:
-        """Extract a configured skill, including bundled files, into ./.dify_conf/skills/<name>.
+        """Extract a configured skill, including bundled files, into ./.zhiji_conf/skills/<name>.
 
         Return its full SKILL.md or an unknown-name error without mutating runtime State.
         Pull execution and invalid or incomplete output raise RuntimeError.
@@ -278,11 +278,11 @@ class _ConfigContext:
 
     def _build_shell_skill_pull_script(self, names: list[str]) -> str:
         targets = " ".join(shlex.quote(name) for name in names)
-        return f"set -eu\ndify-agent config skills pull --json {targets}"
+        return f"set -eu\nzhiji-agent config skills pull --json {targets}"
 
     def _build_shell_file_pull_script(self, names: list[str]) -> str:
         targets = " ".join(shlex.quote(name) for name in names)
-        return f"set -eu\ndify-agent config files pull --json {targets}"
+        return f"set -eu\nzhiji-agent config files pull --json {targets}"
 
 
 def _parse_skill_pull_outputs(output: str, expected_names: list[str]) -> dict[str, str]:

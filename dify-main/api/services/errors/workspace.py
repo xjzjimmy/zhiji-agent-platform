@@ -41,6 +41,10 @@ class WorkspaceArchivedError(WorkspaceApplicationError):
     pass
 
 
+class WorkspaceUrlImportForbiddenError(WorkspaceApplicationError):
+    """The account cannot manage the workspace's URL import origins."""
+
+
 class WorkspaceNotLinkedError(WorkspaceApplicationError):
     pass
 

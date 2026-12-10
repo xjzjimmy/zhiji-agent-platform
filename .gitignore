@@ -33,6 +33,7 @@ dify-main/docker/volumes/
 
 # 密钥与本地配置（用 *.example 代替）
 dify-main/docker/.env
+deploy/docker/models.json
 .env
 .env.local
 **/.env.local
@@ -42,6 +43,8 @@ dify-main/docker/.env
 # 日志与临时文件
 *.log
 logs/
+!/dify-main/web/app/**/logs/
+!/dify-main/web/features/agent-v2/agent-detail/logs/
 tmp/
 .tmp/
 

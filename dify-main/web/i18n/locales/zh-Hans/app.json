@@ -49,7 +49,7 @@
   "filterEmpty.noApps": "这里没有应用",
   "firstEmpty.blankDescription": "从空白画布开始，一步步搭建你的应用。",
   "firstEmpty.importDescription": "导入应用包或 DSL 文件来恢复已分享或备份的应用。",
-  "firstEmpty.learn智己Title": "通过模板学习 智己",
+  "firstEmpty.learnDifyTitle": "通过模板学习 智己",
   "firstEmpty.or": "或",
   "firstEmpty.templateDescription": "选择现成的应用进行定制。最快体验 智己 的方式。",
   "firstEmpty.title": "创建你的第一个应用",

@@ -9,7 +9,7 @@ import { useTranslation } from 'react-i18next'
 type Props = Readonly<{
   inCard?: boolean
   onOpenChange?: (open: boolean) => void
-  onEdit: () => void
+  onEdit?: () => void
   onRemove: () => void
 }>
 
@@ -30,12 +30,14 @@ const OperationMenu: FC<Props> = ({ inCard, onOpenChange, onEdit, onRemove }) =>
         }
       />
       <MenuContent align="end" className="w-40">
-        <MenuItem onClick={onEdit}>
-          <span aria-hidden className="i-ri-edit-line size-4 shrink-0 text-text-tertiary" />
-          <div className="ms-2 system-md-regular text-text-secondary">
-            {t(($) => $['mcp.operation.edit'], { ns: 'tools' })}
-          </div>
-        </MenuItem>
+        {onEdit && (
+          <MenuItem onClick={onEdit}>
+            <span aria-hidden className="i-ri-edit-line size-4 shrink-0 text-text-tertiary" />
+            <div className="ms-2 system-md-regular text-text-secondary">
+              {t(($) => $['mcp.operation.edit'], { ns: 'tools' })}
+            </div>
+          </MenuItem>
+        )}
         <MenuItem
           className="data-highlighted:bg-state-destructive-hover data-highlighted:text-text-destructive"
           onClick={onRemove}

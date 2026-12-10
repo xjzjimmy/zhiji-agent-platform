@@ -2,7 +2,7 @@
 BIN_DIR := bin
 AGENT_CLI_HELP_JSON := ../dify-agent/src/dify_agent/layers/_agent_cli_help.json
 
-build: $(BIN_DIR)/shellctl $(BIN_DIR)/shellctl-sanitize-pty $(BIN_DIR)/shellctl-runner-exit $(BIN_DIR)/shellctl-runner $(BIN_DIR)/dify-agent gen-cli-help
+build: $(BIN_DIR)/shellctl $(BIN_DIR)/shellctl-sanitize-pty $(BIN_DIR)/shellctl-runner-exit $(BIN_DIR)/shellctl-runner $(BIN_DIR)/zhiji-agent $(BIN_DIR)/dify-agent gen-cli-help
 
 $(BIN_DIR)/shellctl: $(shell find cmd/shellctl internal -name '*.go')
 	go build -o $@ ./cmd/shellctl
@@ -17,13 +17,16 @@ $(BIN_DIR)/shellctl-runner: $(shell find cmd/runner internal/landlock internal/c
 	go build -o $@ ./cmd/runner
 
 
-$(BIN_DIR)/dify-agent: $(shell find cmd/dify-agent-cli internal/agentcli -name '*.go')
+$(BIN_DIR)/zhiji-agent: $(shell find cmd/dify-agent-cli internal/agentcli -name '*.go')
 	go build -o $@ ./cmd/dify-agent-cli
+
+$(BIN_DIR)/dify-agent: $(BIN_DIR)/zhiji-agent
+	ln -sf zhiji-agent $@
 
 # Regenerate the JSON help snapshot from the Go command tree. Runs as part of
 # `build` so the checked-in data never drifts from the CLI.
-gen-cli-help: $(BIN_DIR)/dify-agent
-	$(BIN_DIR)/dify-agent __dump-cli-help > $(AGENT_CLI_HELP_JSON)
+gen-cli-help: $(BIN_DIR)/zhiji-agent
+	$(BIN_DIR)/zhiji-agent __dump-cli-help > $(AGENT_CLI_HELP_JSON)
 
 test: lint
 	go test ./...

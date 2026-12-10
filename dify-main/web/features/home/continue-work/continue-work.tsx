@@ -18,7 +18,7 @@ export function ContinueWork({ apps, className }: ContinueWorkProps) {
   if (apps.length === 0) return null
 
   return (
-    <section className={cn('px-8 pb-5', className)} aria-labelledby="continue-work-title">
+    <section className={cn('px-4 pb-5 sm:px-8', className)} aria-labelledby="continue-work-title">
       <div className="flex items-center gap-3 pt-2">
         <h2
           id="continue-work-title"
@@ -37,7 +37,7 @@ export function ContinueWork({ apps, className }: ContinueWorkProps) {
           />
         </Link>
       </div>
-      <div className={cn('gap-2.5 pt-2', MAIN_NAV_APP_CARD_GRID_CLASS_NAME)}>
+      <div className={cn('gap-3 pt-2', MAIN_NAV_APP_CARD_GRID_CLASS_NAME)}>
         {apps.map((app) => (
           <ContinueWorkItem key={app.id} app={app} />
         ))}

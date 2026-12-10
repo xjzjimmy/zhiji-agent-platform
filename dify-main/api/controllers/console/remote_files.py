@@ -70,10 +70,12 @@ class GetRemoteFileInfo(Resource):
     )
     @console_ns.response(200, "Success", console_ns.models[RemoteFileInfo.__name__])
     @console_account_admission()
-    def get(self, _request_context: RequestContext, url: str):
+    def get(self, request_context: RequestContext, url: str):
         decoded_url = helpers.decode_remote_url(url, request.query_string)
         try:
-            file_info = application_services().remote_files.fetch_info(url=decoded_url)
+            file_info = application_services().remote_files.fetch_info(
+                url=decoded_url, allowlist_workspace_id=request_context.active_workspace_id
+            )
         except RemoteFileInvalidUrlServiceError as error:
             raise RemoteFileInvalidUrlError from error
         except RemoteFileUrlBlockedServiceError as error:
@@ -84,7 +86,7 @@ class GetRemoteFileInfo(Resource):
             raise RemoteFileAccessDeniedError from error
         except RemoteFileUnavailableServiceError as error:
             raise RemoteFileUnavailableError from error
-        except RemoteFileInvalidResponseServiceError as error:
+        except (RemoteFileInvalidResponseServiceError, services.errors.file.FileTooLargeError) as error:
             raise RemoteFileInvalidResponseError from error
 
         return dump_response(
@@ -102,6 +104,7 @@ def upload_remote_file(
     url: str,
     current_user: Account,
     resource_tenant_id: str | None = None,
+    use_console_allowlist: bool = False,
 ) -> RemoteFileUploadResult: ...
 
 
@@ -119,6 +122,7 @@ def upload_remote_file(
     url: str,
     current_user: Account | FileUploadActor,
     resource_tenant_id: str | None = None,
+    use_console_allowlist: bool = False,
 ) -> RemoteFileUploadResult:
     """Fetch a remote file and persist it under the requested tenant.
 
@@ -126,12 +130,14 @@ def upload_remote_file(
     current workspace; an explicit value takes precedence. FileUploadActor
     carries no tenant, so resource_tenant_id must be provided explicitly.
     RemoteFileService enforces this before fetching the remote file.
+    The Console may enable its own workspace's approved read-only origins.
     """
     try:
         return application_services().remote_files.upload_from_url(
             url=url,
             user=current_user,
             tenant_id=resource_tenant_id,
+            use_console_allowlist=use_console_allowlist,
         )
     except RemoteFileInvalidUrlServiceError as error:
         raise RemoteFileInvalidUrlError from error
@@ -186,5 +192,6 @@ class RemoteFileUpload(Resource):
         remote_file = upload_remote_file(
             url=payload.url,
             current_user=current_user,
+            use_console_allowlist=True,
         )
         return dump_response(FileWithSignedUrl, remote_file), 201

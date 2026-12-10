@@ -8,7 +8,7 @@ import type { VisionFile } from '@/types/app'
 import type { FileResponse, ReasoningChunkResponse } from '@/types/workflow'
 import { uniqBy } from 'es-toolkit/compat'
 import { noop } from 'es-toolkit/function'
-import { produce, setAutoFreeze } from 'immer'
+import { Immer } from 'immer'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { v4 as uuidV4 } from 'uuid'
@@ -38,6 +38,9 @@ import { TransferMethod } from '@/types/app'
 import { getThreadMessages } from '../utils'
 import { upsertWorkflowToolActivity } from '../workflow-agent-tool-activity'
 import { getProcessedInputs, processOpeningStatement } from './utils'
+
+// Stream callbacks keep updating values that have already been added to the chat tree.
+const { produce: produceChatTree } = new Immer({ autoFreeze: false })
 
 type GetAbortController = (abortController: AbortController) => void
 type HistoryMessageFile = Partial<FileResponse> & {
@@ -323,13 +326,6 @@ export const useChat = (
   }, [threadMessages, openingStatementItem, mergedOpeningItem])
 
   useEffect(() => {
-    setAutoFreeze(false)
-    return () => {
-      setAutoFreeze(true)
-    }
-  }, [])
-
-  useEffect(() => {
     const nextConversationId = initialConversationId ?? ''
     initialConversationIdRef.current = nextConversationId
     conversationIdRef.current = nextConversationId
@@ -338,7 +334,7 @@ export const useChat = (
   /** Find the target node by bfs and then operate on it */
   const produceChatTreeNode = useCallback(
     (targetId: string, operation: (node: ChatItemInTree) => void) => {
-      return produce(chatTreeRef.current, (draft) => {
+      return produceChatTree(chatTreeRef.current, (draft) => {
         const queue: ChatItemInTree[] = [...draft]
         while (queue.length > 0) {
           const current = queue.shift()!
@@ -1079,7 +1075,7 @@ export const useChat = (
       ) {
         // QA whose parent is not provided is considered as a first message of the conversation,
         // and it should be a root node of the chat tree
-        nextState = produce(chatTree, (draft) => {
+        nextState = produceChatTree(chatTree, (draft) => {
           draft.push(currentQA)
         })
       } else {
@@ -1240,7 +1236,7 @@ export const useChat = (
           } else {
             const lastThought =
               responseItem.agent_thoughts?.[responseItem.agent_thoughts.length - 1]
-            if (lastThought) lastThought.thought = lastThought.thought + message // need immer setAutoFreeze
+            if (lastThought) lastThought.thought = lastThought.thought + message
           }
 
           if (messageId && !hasSetResponseId) {

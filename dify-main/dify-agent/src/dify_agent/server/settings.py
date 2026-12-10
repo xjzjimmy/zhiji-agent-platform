@@ -12,6 +12,7 @@ and optional Dify inner API bridge settings live here under the
 
 import httpx
 
+from pathlib import Path
 from typing import ClassVar, Literal, cast, override
 
 from pydantic import AliasChoices, AnyHttpUrl, Field, SecretStr, TypeAdapter, field_validator, model_validator
@@ -27,6 +28,7 @@ from dify_agent.runtime.event_coalescer import (
     DEFAULT_TEXT_DELTA_MAX_CHARS,
 )
 from dify_agent.runtime.runner import DEFAULT_AGENT_RUN_TIMEOUT_SECONDS
+from dify_agent.runtime.workspace_access import WorkspaceApprovals
 from dify_agent.runtime_backend import RuntimeBackendProfile
 from dify_agent.runtime_backend.e2b import E2B_MAX_ACTIVE_TIMEOUT_SECONDS
 from dify_agent.runtime_backend.openshell import (
@@ -140,6 +142,9 @@ class ServerSettings(BaseSettings):
     trajectory_schedule_delay_ms: int = Field(default=5000, gt=0)
     trajectory_export_timeout_ms: int = Field(default=5000, gt=0)
     shell_redact_patterns: str = ""
+    workspace_approval_directory: str = ""
+    workspace_approval_tenant_id: str = ""
+    workspace_approval_user_id: str = ""
     outbound_http_connect_timeout: float = Field(default=10.0, ge=0)
     outbound_http_read_timeout: float = Field(default=600.0, ge=0)
     outbound_http_write_timeout: float = Field(default=30.0, ge=0)
@@ -288,6 +293,22 @@ class ServerSettings(BaseSettings):
         if self.trajectory_max_export_batch_size > self.trajectory_max_queue_size:
             raise ValueError("trajectory_max_export_batch_size must not exceed trajectory_max_queue_size")
         return self
+
+    def build_workspace_approvals(self) -> WorkspaceApprovals | None:
+        directory = self.workspace_approval_directory.strip()
+        tenant_id = self.workspace_approval_tenant_id.strip()
+        user_id = self.workspace_approval_user_id.strip()
+        if not (directory or tenant_id or user_id):
+            return None
+        if not (directory and tenant_id and user_id):
+            raise ValueError("Workspace approval requires the queue directory, tenant ID and user ID.")
+        token = self.api_token or ""
+        if len(token.strip()) < 32 or token == "dify-agent-run-token-for-dev-only":
+            raise ValueError("Workspace approval requires a deployment-specific DIFY_AGENT_API_TOKEN.")
+        queue = Path(directory)
+        if not queue.is_absolute() or not queue.is_dir():
+            raise ValueError("The workspace approval queue must be an existing absolute directory.")
+        return WorkspaceApprovals(directory=queue, tenant_id=tenant_id, user_id=user_id)
 
     def build_runtime_backend_profile(self) -> RuntimeBackendProfile | None:
         """Build the deployment-selected resource backend without adding service state."""

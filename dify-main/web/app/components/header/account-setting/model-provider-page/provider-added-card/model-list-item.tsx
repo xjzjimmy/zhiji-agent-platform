@@ -11,10 +11,11 @@ import { useTranslation } from 'react-i18next'
 import Badge from '@/app/components/base/badge'
 import { workspacePermissionKeysAtom } from '@/context/permission-state'
 import { deploymentEditionAtom } from '@/features/system-features/state'
+import { renderI18nObject } from '@/i18n/metadata'
 import { consoleClient, consoleQuery } from '@/service/console'
 import { hasPermission } from '@/utils/permission'
 import { ModelStatusEnum } from '../declarations'
-import { useUpdateModelList } from '../hooks'
+import { useLanguage, useUpdateModelList } from '../hooks'
 import { ConfigModel } from '../model-auth'
 import ModelIcon from '../model-icon'
 import ModelName from '../model-name'
@@ -23,6 +24,7 @@ type ModelListItemProps = {
   model: ModelItem
   provider: ModelProvider | ModelProviderSummaryResponse
   isConfigurable: boolean
+  detail?: boolean
   isLoadingLoadBalancing?: boolean
   isLoadBalancingDisabled?: boolean
   onChange?: (provider: string) => void
@@ -33,12 +35,14 @@ const ModelListItem = ({
   model,
   provider,
   isConfigurable,
+  detail,
   isLoadingLoadBalancing,
   isLoadBalancingDisabled,
   onChange,
   onModifyLoadBalancing,
 }: ModelListItemProps) => {
   const { t } = useTranslation(['modelProvider'])
+  const language = useLanguage()
   const modelNameId = useId()
   const deploymentEdition = useAtomValue(deploymentEditionAtom)
   const { data: features } = useQuery(
@@ -106,28 +110,73 @@ const ModelListItem = ({
     [debouncedToggleModelEnablingStatus],
   )
 
+  const statusLabels = {
+    [ModelStatusEnum.active]: t(($) => $['modelProvider.detail.available'], {
+      ns: 'modelProvider',
+    }),
+    [ModelStatusEnum.noConfigure]: t(($) => $['modelProvider.selector.configureRequired'], {
+      ns: 'modelProvider',
+    }),
+    [ModelStatusEnum.quotaExceeded]: t(($) => $['modelProvider.selector.creditsExhausted'], {
+      ns: 'modelProvider',
+    }),
+    [ModelStatusEnum.noPermission]: t(($) => $['modelProvider.card.unavailable'], {
+      ns: 'modelProvider',
+    }),
+    [ModelStatusEnum.disabled]: t(($) => $['modelProvider.selector.disabled'], {
+      ns: 'modelProvider',
+    }),
+    [ModelStatusEnum.credentialRemoved]: t(($) => $['modelProvider.auth.credentialRemoved'], {
+      ns: 'modelProvider',
+    }),
+  }
+
   return (
     <div
       key={`${model.model}-${model.fetch_from}`}
       className={cn(
-        'group flex h-8 items-center rounded-lg ps-2 pe-2.5',
+        'group flex items-center rounded-lg ps-2 pe-2.5',
+        detail ? 'min-h-11 gap-2 border-b border-divider-subtle py-1.5' : 'h-8',
         isConfigurable && 'hover:bg-components-panel-on-panel-item-bg-hover',
         model.deprecated && 'opacity-60',
       )}
     >
-      <ModelIcon className="me-2 shrink-0" provider={provider} modelName={model.model} />
-      <ModelName
-        className="grow system-md-regular text-text-secondary"
-        modelItem={model}
-        nameId={modelNameId}
-        nameClassName={model.deprecated ? 'line-through' : undefined}
-        showModelType
-        showMode
-        showContextSize
-        showFeatures
-        showFeaturesLabel
-      ></ModelName>
+      <ModelIcon
+        className={cn('shrink-0', !detail && 'me-2')}
+        provider={provider}
+        modelName={model.model}
+      />
+      <div className="min-w-0 grow">
+        <ModelName
+          className="system-md-regular text-text-secondary"
+          modelItem={model}
+          nameId={modelNameId}
+          nameClassName={model.deprecated ? 'line-through' : undefined}
+          showModelType
+          showMode
+          showContextSize
+          showFeatures
+          showFeaturesLabel
+        />
+        {detail && renderI18nObject(model.label, language) !== model.model && (
+          <div className="truncate system-xs-regular text-text-tertiary" title={model.model}>
+            {model.model}
+          </div>
+        )}
+      </div>
       <div className="flex shrink-0 items-center">
+        {detail && (
+          <span
+            className={cn(
+              'max-w-24 text-end system-xs-regular text-text-tertiary sm:max-w-none',
+              model.status === ModelStatusEnum.active && !model.deprecated && 'text-text-success',
+            )}
+          >
+            {model.deprecated
+              ? t(($) => $['modelProvider.modelHasBeenDeprecated'], { ns: 'modelProvider' })
+              : statusLabels[model.status]}
+          </span>
+        )}
         {features?.model_load_balancing_enabled &&
           !model.deprecated &&
           model.load_balancing_enabled &&

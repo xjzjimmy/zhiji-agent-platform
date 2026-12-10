@@ -7,7 +7,7 @@
   "dialog.endpoint": "Endpoint (opsional)",
   "dialog.endpointDescription": "Hanya untuk instans Cloudmersive privat. Harus berupa URL HTTPS.",
   "dialog.endpointUrl": "URL endpoint",
-  "dialog.endpointUrlDescription": "Dify mengirim setiap file ke alamat ini dan menunggu hasil pemeriksaan. Lihat dokumentasi bantuan untuk format permintaan.",
+  "dialog.endpointUrlDescription": "Zhiji mengirim setiap file ke alamat ini dan menunggu hasil pemeriksaan. Lihat dokumentasi bantuan untuk format permintaan.",
   "dialog.endpointUrlInvalid": "Masukkan alamat valid yang diawali dengan http:// atau https://.",
   "dialog.getApiKey": "Dapatkan kunci API dari {{vendor}}",
   "dialog.name": "Nama",

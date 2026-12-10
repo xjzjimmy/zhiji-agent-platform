@@ -170,6 +170,7 @@ class TenantStatus(enum.StrEnum):
 class TenantCustomConfigDict(TypedDict, total=False):
     remove_webapp_brand: bool
     replace_webapp_logo: str | None
+    url_import_origins: list[str]
 
 
 class Tenant(TypeBase):
