@@ -32,6 +32,7 @@ from dify_agent.layers.dify_core_tools.configs import (
     DifyCoreToolsLayerConfig,
 )
 from dify_agent.layers.execution_context import DifyExecutionContextLayerConfig
+from dify_agent.runtime.rea_dependencies import rea_observation
 
 
 CORE_TOOL_STRICT = False
@@ -94,6 +95,10 @@ class Toolset(FunctionToolset[Deps]):
                     tool_config=tool_config,
                     tool_parameters=cast(dict[str, JsonValue], tool_arguments),
                 )
+                if tool_config.provider_type == "mcp" and tool_config.provider_id == "rea":
+                    return await rea_observation(
+                        _ctx.deps, execution_context, tool_config.tool_name, tool_arguments, response.observation
+                    )
                 return response.observation
             except DifyCoreToolsClientConfigurationError as exc:
                 _mark_tool_span_failed(_ctx, exc)

@@ -1,7 +1,11 @@
 'use client'
 
 import { Button } from '@langgenius/dify-ui/button'
+import { Checkbox } from '@langgenius/dify-ui/checkbox'
+import { CheckboxGroup } from '@langgenius/dify-ui/checkbox-group'
 import { cn } from '@langgenius/dify-ui/cn'
+import { Field, FieldItem, FieldLabel } from '@langgenius/dify-ui/field'
+import { Fieldset, FieldsetLegend } from '@langgenius/dify-ui/fieldset'
 import { Input } from '@langgenius/dify-ui/input'
 import { StatusDot } from '@langgenius/dify-ui/status-dot'
 import Cookies from 'js-cookie'
@@ -41,6 +45,8 @@ type GatewayKey = {
 }
 type AssetSummary = Pick<Asset, 'id' | 'kind' | 'name' | 'description'>
 type GatewayState = 'checking' | 'connected' | 'unreachable'
+
+const assetKindLabels = { tool: '工具', agent: '智能体' }
 
 const connectionStyles = {
   checking: { dot: 'normal', color: 'text-text-secondary' },
@@ -116,7 +122,7 @@ function AssetCard({
           {asset.name}
         </h3>
         <span className="shrink-0 rounded-full border border-divider-subtle bg-background-section-burn px-2 py-0.5 text-xs font-medium text-text-secondary">
-          {asset.kind === 'tool' ? '工具' : '智能体'}
+          {assetKindLabels[asset.kind]}
         </span>
       </div>
       <p className="mt-3 text-sm text-text-secondary">{asset.description}</p>
@@ -155,7 +161,7 @@ SSE:  http://${origin}:18100${details.endpoints.sse}${details.endpoints.rest_tas
 }
 
 export default function PlatformGatewayPage() {
-  const { t } = useTranslation(['common', 'deployments', 'tools'])
+  const { t } = useTranslation(['common', 'deployments', 'tools', 'accountSettings'])
   const refreshLabelId = useId()
   const keyNameId = useId()
   const requestRef = useRef<AbortController | null>(null)
@@ -184,6 +190,8 @@ export default function PlatformGatewayPage() {
             setStatusUnavailable(true)
             return
           }
+          const assetIds = new Set(data.assets.map((asset) => asset.id))
+          setScopes((prev) => prev.filter((id) => assetIds.has(id)))
           setCatalog({ assets: data.assets, origin: window.location.hostname || '127.0.0.1' })
           setStatusUnavailable(false)
         })
@@ -223,12 +231,13 @@ export default function PlatformGatewayPage() {
   }, [load])
 
   const canManageKeys = keys !== null && !keysUnavailable
+  const canIssueKey = canManageKeys && catalog !== null && !statusUnavailable && scopes.length > 0
   const loadFailed = t(($) => $['common.loadFailed'], { ns: 'deployments' })
   const actionFailed = t(($) => $['api.actionFailed'], { ns: 'common' })
   const loadingLabel = t(($) => $.loading, { ns: 'common' })
 
   async function createKey() {
-    if (!canManageKeys || !name.trim() || scopes.length === 0) return
+    if (!canIssueKey || !name.trim()) return
     setKeyActionError(null)
     try {
       const res = await api<{ key: string }>('/platform/gateway/keys', {
@@ -252,10 +261,6 @@ export default function PlatformGatewayPage() {
     } catch {
       setKeyActionError('revoke')
     }
-  }
-
-  function toggleScope(value: string) {
-    setScopes((prev) => (prev.includes(value) ? prev.filter((s) => s !== value) : [...prev, value]))
   }
 
   const gatewayState: GatewayState = statusUnavailable
@@ -287,6 +292,7 @@ export default function PlatformGatewayPage() {
   const origin = catalog?.origin ?? '127.0.0.1'
   const toolAssets = displayedAssets.filter((a) => a.kind === 'tool')
   const agentAssets = displayedAssets.filter((a) => a.kind === 'agent')
+  const scopeAssets = catalog ? [...agentAssets, ...toolAssets] : []
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6 lg:p-8">
@@ -398,7 +404,7 @@ export default function PlatformGatewayPage() {
             签发 API Key
           </h2>
           <form
-            className="flex flex-wrap items-end gap-4"
+            className="flex flex-wrap items-start gap-4"
             onSubmit={(event) => {
               event.preventDefault()
               void createKey()
@@ -417,32 +423,46 @@ export default function PlatformGatewayPage() {
                 onChange={(event) => setName(event.target.value)}
               />
             </label>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:min-h-9.5">
-              <label className="flex items-center gap-2 text-sm text-text-secondary">
-                <input
-                  type="checkbox"
-                  className="size-4 accent-state-accent-solid"
-                  checked={scopes.includes('rea')}
-                  onChange={() => toggleScope('rea')}
-                />
-                REA（工具）
-              </label>
-              <label className="flex items-center gap-2 text-sm text-text-secondary">
-                <input
-                  type="checkbox"
-                  className="size-4 accent-state-accent-solid"
-                  checked={scopes.includes('shannon')}
-                  onChange={() => toggleScope('shannon')}
-                />
-                Shannon（智能体）
-              </label>
-            </div>
+            <Field name="scopes" className="grow basis-80">
+              <Fieldset
+                render={
+                  <CheckboxGroup
+                    value={scopes}
+                    onValueChange={setScopes}
+                    disabled={statusUnavailable}
+                  />
+                }
+              >
+                <FieldsetLegend className="mb-1.5 py-0 leading-5">
+                  {t(($) => $['personalAccessToken.scopeTitle'], { ns: 'accountSettings' })}
+                </FieldsetLegend>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:min-h-9.5">
+                  {scopeAssets.map((asset) => (
+                    <FieldItem key={asset.id}>
+                      <FieldLabel className="flex cursor-pointer items-center gap-2">
+                        <Checkbox value={asset.id} />
+                        <span className="wrap-anywhere">
+                          {asset.name}（{assetKindLabels[asset.kind]}）
+                        </span>
+                      </FieldLabel>
+                    </FieldItem>
+                  ))}
+                  {scopeAssets.length === 0 && (
+                    <span className="text-sm text-text-tertiary">
+                      {gatewayState === 'connected'
+                        ? t(($) => $.noData, { ns: 'common' })
+                        : gatewayLabels[gatewayState]}
+                    </span>
+                  )}
+                </div>
+              </Fieldset>
+            </Field>
             <Button
               type="submit"
               variant="primary"
               size="large"
-              className="h-9.5 rounded-xl"
-              disabled={!canManageKeys}
+              className="h-9.5 self-end rounded-xl"
+              disabled={!canIssueKey}
             >
               <span aria-hidden className="i-ri-add-line size-4 text-[#c8f36a]" />
               签发

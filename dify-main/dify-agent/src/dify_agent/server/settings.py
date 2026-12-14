@@ -10,6 +10,8 @@ and optional Dify inner API bridge settings live here under the
 ``DIFY_AGENT_...`` environment-variable namespace.
 """
 
+import os
+
 import httpx
 
 from pathlib import Path
@@ -145,6 +147,10 @@ class ServerSettings(BaseSettings):
     workspace_approval_directory: str = ""
     workspace_approval_tenant_id: str = ""
     workspace_approval_user_id: str = ""
+    workspace_chat_root: str = ""
+    rea_dependency_directory: str = ""
+    rea_agent_id: str = ""
+    rea_offline_directory: str = ""
     outbound_http_connect_timeout: float = Field(default=10.0, ge=0)
     outbound_http_read_timeout: float = Field(default=600.0, ge=0)
     outbound_http_write_timeout: float = Field(default=30.0, ge=0)
@@ -298,7 +304,10 @@ class ServerSettings(BaseSettings):
         directory = self.workspace_approval_directory.strip()
         tenant_id = self.workspace_approval_tenant_id.strip()
         user_id = self.workspace_approval_user_id.strip()
-        if not (directory or tenant_id or user_id):
+        root = self.workspace_chat_root.strip()
+        reader = self.rea_dependency_directory.strip()
+        agent_id = self.rea_agent_id.strip()
+        if not (directory or tenant_id or user_id or root or reader or agent_id):
             return None
         if not (directory and tenant_id and user_id):
             raise ValueError("Workspace approval requires the queue directory, tenant ID and user ID.")
@@ -308,7 +317,43 @@ class ServerSettings(BaseSettings):
         queue = Path(directory)
         if not queue.is_absolute() or not queue.is_dir():
             raise ValueError("The workspace approval queue must be an existing absolute directory.")
-        return WorkspaceApprovals(directory=queue, tenant_id=tenant_id, user_id=user_id)
+        chat_root = Path(root) if root else None
+        if chat_root is not None:
+            if not hasattr(os, "O_NOFOLLOW") or not hasattr(os, "O_DIRECTORY"):
+                raise ValueError("Chat directory access requires a POSIX Agent backend.")
+            if (
+                not chat_root.is_absolute()
+                or not chat_root.name
+                or not chat_root.is_dir()
+                or chat_root.resolve() != chat_root
+                or chat_root.is_relative_to(queue.resolve())
+                or queue.resolve().is_relative_to(chat_root)
+            ):
+                raise ValueError(
+                    "Chat access requires a dedicated absolute directory separate from the approval queue."
+                )
+        ipc = Path(reader) if reader else None
+        if bool(agent_id) != bool(ipc) or (
+            ipc is not None
+            and (
+                not ipc.is_absolute()
+                or not ipc.is_dir()
+                or ipc.resolve() != ipc
+                or ipc.is_relative_to(queue.resolve())
+                or queue.resolve().is_relative_to(ipc)
+                or (chat_root is not None and (ipc.is_relative_to(chat_root) or chat_root.is_relative_to(ipc)))
+            )
+        ):
+            raise ValueError("REA requires a dedicated IPC directory and a configured Agent ID.")
+        return WorkspaceApprovals(
+            directory=queue,
+            tenant_id=tenant_id,
+            user_id=user_id,
+            chat_root=chat_root,
+            rea_dependency_directory=ipc,
+            rea_agent_id=agent_id,
+            rea_offline_directory=self.rea_offline_directory.strip(),
+        )
 
     def build_runtime_backend_profile(self) -> RuntimeBackendProfile | None:
         """Build the deployment-selected resource backend without adding service state."""

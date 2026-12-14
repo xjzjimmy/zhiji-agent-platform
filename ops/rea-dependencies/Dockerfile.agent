@@ -1,0 +1,8 @@
+# Use a narrow build context containing releases.json and the paths below.
+ARG AGENT_IMAGE=zhiji-agent-backend:local
+FROM ${AGENT_IMAGE}
+COPY --chmod=0444 releases.json /app/api/rea-releases.json
+COPY --chown=dify:dify --chmod=0644 src/dify_agent/runtime/rea_dependencies.py src/dify_agent/runtime/workspace_access.py src/dify_agent/runtime/context.py /app/api/.venv/lib/python3.13/site-packages/dify_agent/runtime/
+COPY --chown=dify:dify --chmod=0644 src/dify_agent/server/settings.py /app/api/.venv/lib/python3.13/site-packages/dify_agent/server/settings.py
+COPY --chown=dify:dify --chmod=0644 src/dify_agent/layers/shell/layer.py /app/api/.venv/lib/python3.13/site-packages/dify_agent/layers/shell/layer.py
+COPY --chown=dify:dify --chmod=0644 src/dify_agent/layers/dify_core_tools/layer.py /app/api/.venv/lib/python3.13/site-packages/dify_agent/layers/dify_core_tools/layer.py

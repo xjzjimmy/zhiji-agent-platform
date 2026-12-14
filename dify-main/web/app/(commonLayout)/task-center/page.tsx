@@ -1,12 +1,22 @@
 'use client'
 
+import type { AgentLogConversationItemResponse } from '@dify/contracts/api/console/agent/types.gen'
+import type { ReactNode } from 'react'
+import type { ShannonTaskRow } from './task-table'
 import { Button } from '@langgenius/dify-ui/button'
-import { InputGroup, InputGroupAddon, InputGroupInput } from '@langgenius/dify-ui/input-group'
+import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query'
+import { useDebounce } from 'ahooks'
 import Cookies from 'js-cookie'
 import { useCallback, useEffect, useId, useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { SearchInput } from '@/app/components/base/search-input'
 import { API_PREFIX, CSRF_COOKIE_NAME, CSRF_HEADER_NAME } from '@/config'
+import { getAgentACLCapabilities } from '@/features/agent-v2/acl'
+import useTimestamp from '@/hooks/use-timestamp'
+import { consoleQuery } from '@/service/console'
+import { StatusBadge, TaskTable } from './task-table'
 
-interface AuditRow {
+type AuditRow = {
   id: string
   ts: number
   keyName?: string
@@ -15,21 +25,14 @@ interface AuditRow {
   ok: boolean
   ms: number
 }
-interface ShannonTaskRow {
-  task_id: string
-  status: string
-  target: string
-  phase?: string
-  progress?: number
-  error?: string
-  artifacts?: Array<{ name: string; type: string; size: number }>
-}
-interface Status {
+type Status = {
   shannonTasks?: ShannonTaskRow[]
 }
 
 const TASK_PAGE_SIZE = 10
 const AUDIT_PAGE_SIZE = 20
+const RECORD_ROW_CLASS =
+  'transition-colors hover:bg-background-section @max-3xl:grid @max-3xl:grid-cols-[minmax(0,1fr)_auto] @max-3xl:items-center @max-3xl:gap-x-3 @max-3xl:gap-y-2 @max-3xl:px-4 @max-3xl:py-3 @3xl:[&>td]:px-3 @3xl:[&>td]:py-3 @3xl:[&>td:first-child]:ps-6 @3xl:[&>td:last-child]:pe-6'
 
 function csrf(): string {
   try {
@@ -39,6 +42,7 @@ function csrf(): string {
   }
 }
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  // oxlint-disable-next-line eslint/no-restricted-globals -- These existing gateway routes have no generated Console operations.
   const res = await fetch(API_PREFIX + path, {
     credentials: 'include',
     ...init,
@@ -49,8 +53,44 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
   return data
 }
 
-function artifactHref(taskId: string, name: string) {
-  return `/platform-files/tasks/shannon/${taskId}/files/${encodeURIComponent(name)}`
+const AGENT_STATUS_LABELS: Record<AgentLogConversationItemResponse['status'], string> = {
+  success: '成功',
+  failed: '失败',
+  paused: '暂停',
+}
+const AGENT_STATUS_TONES = {
+  success: 'success',
+  failed: 'error',
+  paused: 'warning',
+} as const
+
+function ScopeSelect({
+  label,
+  value,
+  onChange,
+  children,
+}: {
+  label: string
+  value: string
+  onChange: (next: string) => void
+  children: ReactNode
+}) {
+  return (
+    <div className="relative min-w-0 @lg:w-52 @lg:shrink-0">
+      <select
+        aria-label={label}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className="h-9 w-full min-w-0 cursor-pointer appearance-none rounded-lg border border-divider-regular bg-components-panel-bg ps-3 pe-8 system-sm-medium text-text-primary transition-colors hover:bg-background-default-hover focus-visible:ring-2 focus-visible:ring-state-accent-solid focus-visible:outline-hidden"
+      >
+        {children}
+      </select>
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute end-2.5 top-1/2 i-ri-arrow-down-s-line size-4 -translate-y-1/2 text-text-tertiary"
+      />
+    </div>
+  )
 }
 
 function Pager({
@@ -66,8 +106,8 @@ function Pager({
 }) {
   const pages = Math.max(1, Math.ceil(total / pageSize))
   return (
-    <div className="flex flex-wrap items-center justify-end gap-2 border-t border-divider-subtle px-5 py-3 text-xs text-text-tertiary sm:px-6">
-      <span className="me-1 tabular-nums">
+    <div className="flex flex-wrap items-center gap-2 border-t border-divider-subtle px-4 py-3 system-xs-regular text-text-tertiary @3xl:px-6">
+      <span className="me-auto tabular-nums">
         共 {total} 条 · 第 {page}/{pages} 页
       </span>
       <Button
@@ -76,6 +116,7 @@ function Pager({
         disabled={page <= 1}
         onClick={() => onChange(page - 1)}
       >
+        <span aria-hidden className="i-ri-arrow-left-s-line size-3.5" />
         上一页
       </Button>
       <Button
@@ -85,6 +126,7 @@ function Pager({
         onClick={() => onChange(page + 1)}
       >
         下一页
+        <span aria-hidden className="i-ri-arrow-right-s-line size-3.5" />
       </Button>
     </div>
   )
@@ -92,14 +134,51 @@ function Pager({
 
 export default function TaskCenterPage() {
   const refreshLabelId = useId()
+  const { t } = useTranslation(['evaluation', 'knowledgeSpace'])
+  const { formatTime } = useTimestamp()
   const [tasks, setTasks] = useState<ShannonTaskRow[]>([])
   const [audit, setAudit] = useState<AuditRow[]>([])
   const [taskQuery, setTaskQuery] = useState('')
   const [auditQuery, setAuditQuery] = useState('')
   const [taskPage, setTaskPage] = useState(1)
   const [auditPage, setAuditPage] = useState(1)
+  const [scope, setScope] = useState('shannon')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
+
+  const roster = useInfiniteQuery(
+    consoleQuery.agent.get.infiniteOptions({
+      input: (page) => ({ query: { page: Number(page), limit: 100, mode: 'agent' } }),
+      initialPageParam: 1,
+      getNextPageParam: (last) => (last.has_more ? last.page + 1 : undefined),
+    }),
+  )
+  const agents =
+    roster.data?.pages
+      .flatMap((page) => page.data)
+      .filter((agent) => getAgentACLCapabilities(agent.permission_keys).canManageLogs) ?? []
+  const selectedAgent = agents.find((agent) => agent.id === scope)
+  const agentScope = scope !== 'shannon' && selectedAgent ? scope : ''
+  const debouncedTaskQuery = useDebounce(taskQuery.trim(), { wait: 300 })
+  const agentLogs = useQuery({
+    ...consoleQuery.agent.byAgentId.logs.get.queryOptions({
+      input: {
+        params: { agent_id: agentScope },
+        query: {
+          page: taskPage,
+          limit: TASK_PAGE_SIZE,
+          keyword: debouncedTaskQuery || undefined,
+          sort_by: 'updated_at',
+          sort_order: 'desc',
+        },
+      },
+    }),
+    enabled: Boolean(agentScope),
+    placeholderData: keepPreviousData,
+    refetchInterval: agentScope ? 10000 : undefined,
+  })
+  const agentRows = agentScope ? (agentLogs.data?.data ?? []) : []
+  const agentTotal = agentScope ? (agentLogs.data?.total ?? 0) : 0
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -128,15 +207,33 @@ export default function TaskCenterPage() {
     return () => clearInterval(timer)
   }, [load])
 
+  const taskLabels = useMemo<Record<string, string>>(
+    () => ({
+      queued: t(($) => $['documentStatus.queued'], { ns: 'knowledgeSpace' }),
+      running: t(($) => $['history.status.running']),
+      succeeded: t(($) => $['history.status.completed']),
+      failed: t(($) => $['history.status.failed']),
+      canceled: t(($) => $['history.status.cancelled']),
+    }),
+    [t],
+  )
+
   const filteredTasks = useMemo(() => {
     const q = taskQuery.trim().toLowerCase()
-    if (!q) return tasks
-    return tasks.filter((task) =>
-      [task.task_id, task.target, task.status, task.phase ?? ''].some((v) =>
-        v.toLowerCase().includes(q),
-      ),
-    )
-  }, [tasks, taskQuery])
+    return tasks
+      .filter(
+        (task) =>
+          !q ||
+          [
+            task.task_id,
+            task.target,
+            task.status,
+            taskLabels[task.status] ?? '',
+            task.phase ?? '',
+          ].some((v) => v.toLowerCase().includes(q)),
+      )
+      .sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0))
+  }, [tasks, taskQuery, taskLabels])
 
   const filteredAudit = useMemo(() => {
     const q = auditQuery.trim().toLowerCase()
@@ -148,6 +245,7 @@ export default function TaskCenterPage() {
     )
   }, [audit, auditQuery])
 
+  const taskSearchLabel = agentScope ? '搜索会话标题或内容' : '按任务 ID / 目标 / 状态搜索'
   const pagedTasks = filteredTasks.slice((taskPage - 1) * TASK_PAGE_SIZE, taskPage * TASK_PAGE_SIZE)
   const pagedAudit = filteredAudit.slice(
     (auditPage - 1) * AUDIT_PAGE_SIZE,
@@ -155,24 +253,27 @@ export default function TaskCenterPage() {
   )
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6 lg:p-8">
-      <div className="mx-auto max-w-384 space-y-6">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex min-w-0 items-start gap-3.5">
-            <span className="platform-page-icon">
-              <span aria-hidden className="i-ri-task-line size-5" />
+    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-background-section p-4 sm:p-6 xl:p-8">
+      <div className="mx-auto max-w-384 space-y-5">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3.5">
+            <span
+              aria-hidden
+              className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-state-accent-hover text-util-colors-blue-blue-700 ring-1 ring-state-accent-active ring-inset max-sm:hidden"
+            >
+              <span className="i-ri-list-check-3 size-6" />
             </span>
             <div className="min-w-0">
-              <h1 className="text-[26px] leading-8 font-semibold tracking-[-0.035em] text-text-primary">
+              <h1 className="text-2xl leading-8 font-semibold tracking-tight text-text-primary sm:text-[26px]">
                 任务中心
               </h1>
-              <p className="mt-1 text-sm leading-6 text-text-tertiary">智能体任务与调用审计。</p>
+              <p className="mt-0.5 system-sm-regular text-text-tertiary">智能体任务与调用审计</p>
             </div>
           </div>
           <Button
             variant="secondary"
             size="large"
-            className="h-9.5 shrink-0 rounded-xl"
+            className="h-9 shrink-0 rounded-lg"
             onClick={() => void load()}
             loading={loading}
             aria-labelledby={refreshLabelId}
@@ -185,191 +286,296 @@ export default function TaskCenterPage() {
         {error ? (
           <div
             role="alert"
-            className="rounded-xl border border-divider-subtle bg-state-destructive-hover px-4 py-3 text-sm text-text-destructive"
+            className="rounded-xl border border-divider-subtle bg-state-destructive-hover px-3 py-3 text-sm wrap-anywhere text-text-destructive"
           >
             {error}
           </div>
         ) : null}
 
         <section
-          className="overflow-hidden rounded-2xl border border-divider-subtle bg-components-panel-bg shadow-[0_8px_28px_rgba(23,28,24,0.035)]"
+          className="@container overflow-hidden rounded-2xl border border-divider-regular bg-components-panel-bg shadow-xs"
           aria-labelledby="task-center-tasks-heading"
         >
-          <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-6">
+          <div className="flex flex-col gap-3 px-4 py-4 @2xl:flex-row @2xl:items-center @2xl:justify-between @3xl:px-6">
             <h2
               id="task-center-tasks-heading"
-              className="flex items-center gap-2 text-base font-semibold text-text-primary"
+              className="flex shrink-0 items-center gap-2 text-base font-semibold text-text-primary"
             >
-              <span aria-hidden className="i-ri-robot-2-line size-4 text-text-tertiary" />
-              智能体任务（Shannon）
+              <span
+                aria-hidden
+                className="i-ri-robot-2-line size-5 text-util-colors-blue-blue-600"
+              />
+              智能体任务
+              <span className="rounded-md bg-state-base-hover px-1.5 py-0.5 system-xs-medium text-text-tertiary tabular-nums">
+                {agentScope ? agentTotal : filteredTasks.length}
+              </span>
             </h2>
-            <InputGroup className="h-9 rounded-xl sm:w-64">
-              <InputGroupInput
-                aria-label="按任务 ID / 目标 / 状态搜索"
-                role="searchbox"
-                placeholder="按任务 ID / 目标 / 状态搜索"
+            <div className="flex min-w-0 flex-col gap-2 @lg:flex-row @lg:items-center">
+              <ScopeSelect
+                label="选择智能体"
+                value={scope}
+                onChange={(next) => {
+                  setScope(next)
+                  setTaskQuery('')
+                  setTaskPage(1)
+                }}
+              >
+                <option value="shannon">Shannon（网关任务）</option>
+                {agents.map((agent) => (
+                  <option key={agent.id} value={agent.id}>
+                    {agent.name}
+                  </option>
+                ))}
+              </ScopeSelect>
+              <SearchInput
+                className="h-9 border-divider-regular bg-components-panel-bg @2xl:w-64"
+                aria-label={taskSearchLabel}
+                placeholder={taskSearchLabel}
                 value={taskQuery}
-                onChange={(event) => {
-                  setTaskQuery(event.target.value)
+                onValueChange={(value) => {
+                  setTaskQuery(value)
                   setTaskPage(1)
                 }}
               />
-              <InputGroupAddon>
-                <span aria-hidden className="i-ri-search-line size-4 text-text-tertiary" />
-              </InputGroupAddon>
-            </InputGroup>
+            </div>
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-160 text-start text-xs">
-              <thead className="border-y border-divider-subtle bg-background-section-burn text-text-tertiary">
-                <tr>
-                  <th className="px-4 py-3 ps-5 font-medium sm:ps-6" scope="col">
-                    任务
-                  </th>
-                  <th className="px-4 py-3 font-medium" scope="col">
-                    目标
-                  </th>
-                  <th className="px-4 py-3 font-medium" scope="col">
-                    状态
-                  </th>
-                  <th className="px-4 py-3 font-medium" scope="col">
-                    阶段/进度
-                  </th>
-                  <th className="px-4 py-3 pe-5 font-medium sm:pe-6" scope="col">
-                    产物
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-divider-subtle text-text-secondary">
-                {pagedTasks.length === 0 ? (
+          {agentScope ? (
+            <div className="overflow-x-auto">
+              <table
+                aria-labelledby="task-center-tasks-heading"
+                className="w-full table-fixed system-sm-regular @max-3xl:block"
+              >
+                <colgroup className="@max-3xl:hidden">
+                  <col />
+                  <col className="w-1/5" />
+                  <col className="w-28" />
+                  <col className="w-22" />
+                  <col className="w-40" />
+                  <col className="w-20" />
+                </colgroup>
+                <thead className="border-y border-divider-subtle bg-background-section system-xs-medium text-text-tertiary @max-3xl:sr-only">
                   <tr>
-                    <td className="px-4 py-10 text-center text-sm text-text-tertiary" colSpan={5}>
-                      暂无任务
-                    </td>
+                    <th className="px-3 py-3 ps-6 text-start font-medium" scope="col">
+                      任务
+                    </th>
+                    <th className="px-3 py-3 text-start font-medium" scope="col">
+                      来源
+                    </th>
+                    <th className="px-3 py-3 text-start font-medium" scope="col">
+                      状态
+                    </th>
+                    <th className="px-3 py-3 text-start font-medium" scope="col">
+                      消息数
+                    </th>
+                    <th className="px-3 py-3 text-start font-medium" scope="col">
+                      更新时间
+                    </th>
+                    <th className="px-3 py-3 pe-6 text-end font-medium" scope="col">
+                      详情
+                    </th>
                   </tr>
-                ) : (
-                  pagedTasks.map((task) => (
-                    <tr key={task.task_id} className="align-top hover:bg-state-base-hover">
-                      <td className="px-4 py-3 ps-5 font-mono break-all text-text-primary sm:ps-6">
-                        {task.task_id}
-                      </td>
-                      <td className="px-4 py-3 break-all">{task.target}</td>
-                      <td className="px-4 py-3">
-                        <span className="inline-flex rounded-full border border-divider-subtle bg-background-section-burn px-2 py-0.5 font-medium">
-                          {task.status}
-                        </span>
-                        {task.error ? (
-                          <div className="mt-1 wrap-break-word text-text-destructive">
-                            {task.error}
-                          </div>
-                        ) : null}
-                      </td>
-                      <td className="px-4 py-3 tabular-nums">
-                        {task.phase ?? '-'} · {task.progress ?? 0}%
-                      </td>
-                      <td className="px-4 py-3 pe-5 sm:pe-6">
-                        {task.artifacts && task.artifacts.length > 0
-                          ? task.artifacts.map((artifact, idx) => (
-                              <span key={artifact.name}>
-                                {idx > 0 ? ', ' : ''}
-                                <a
-                                  className="break-all text-text-accent underline underline-offset-2 focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-state-accent-solid"
-                                  href={artifactHref(task.task_id, artifact.name)}
-                                >
-                                  {artifact.name}
-                                </a>
-                              </span>
-                            ))
-                          : '-'}
+                </thead>
+                <tbody className="divide-y divide-divider-subtle text-text-secondary @max-3xl:block @max-3xl:border-t @max-3xl:border-divider-subtle">
+                  {agentLogs.isPending ? (
+                    <tr className="@max-3xl:block">
+                      <td
+                        className="px-4 py-10 text-center text-sm text-text-tertiary @max-3xl:block"
+                        colSpan={6}
+                      >
+                        加载中…
                       </td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+                  ) : agentLogs.isError ? (
+                    <tr className="@max-3xl:block">
+                      <td className="px-4 py-10 text-center text-sm @max-3xl:block" colSpan={6}>
+                        <div className="flex flex-col items-center gap-2">
+                          <span className="text-text-destructive">会话任务加载失败</span>
+                          <Button
+                            variant="secondary"
+                            size="small"
+                            onClick={() => void agentLogs.refetch()}
+                          >
+                            重试
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  ) : agentRows.length === 0 ? (
+                    <tr className="@max-3xl:block">
+                      <td
+                        className="px-4 py-10 text-center text-sm text-text-tertiary @max-3xl:block"
+                        colSpan={6}
+                      >
+                        暂无任务
+                      </td>
+                    </tr>
+                  ) : (
+                    agentRows.map((row) => (
+                      <tr key={row.conversation_id} className={RECORD_ROW_CLASS}>
+                        <td className="min-w-0">
+                          <div className="font-medium wrap-anywhere text-text-primary">
+                            {row.title || '未命名会话'}
+                          </div>
+                          <div className="mt-0.5 font-mono text-[11px] wrap-anywhere text-text-tertiary">
+                            {row.conversation_id}
+                          </div>
+                        </td>
+                        <td className="wrap-anywhere">
+                          <span aria-hidden className="me-2 text-text-tertiary @3xl:hidden">
+                            来源
+                          </span>
+                          {row.source?.app_name ?? '-'}
+                        </td>
+                        <td className="@max-3xl:col-start-2 @max-3xl:row-start-1 @max-3xl:text-end">
+                          <StatusBadge
+                            tone={AGENT_STATUS_TONES[row.status]}
+                            label={AGENT_STATUS_LABELS[row.status]}
+                          />
+                        </td>
+                        <td className="tabular-nums @max-3xl:text-end">
+                          <span aria-hidden className="me-2 text-text-tertiary @3xl:hidden">
+                            消息数
+                          </span>
+                          {row.message_count}
+                        </td>
+                        <td className="whitespace-nowrap tabular-nums @max-3xl:text-text-tertiary">
+                          {row.updated_at != null
+                            ? formatTime(row.updated_at, 'YYYY-MM-DD HH:mm')
+                            : '-'}
+                        </td>
+                        <td className="text-end">
+                          <a
+                            className="text-util-colors-blue-blue-700 underline-offset-2 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-state-accent-solid"
+                            href={`/agents/${selectedAgent?.id ?? ''}/logs`}
+                          >
+                            查看
+                          </a>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <TaskTable
+              tasks={pagedTasks}
+              loading={loading && tasks.length === 0}
+              labels={taskLabels}
+            />
+          )}
           <Pager
             page={taskPage}
-            total={filteredTasks.length}
+            total={agentScope ? agentTotal : filteredTasks.length}
             pageSize={TASK_PAGE_SIZE}
             onChange={setTaskPage}
           />
         </section>
 
         <section
-          className="overflow-hidden rounded-2xl border border-divider-subtle bg-components-panel-bg shadow-[0_8px_28px_rgba(23,28,24,0.035)]"
+          className="@container overflow-hidden rounded-2xl border border-divider-regular bg-components-panel-bg shadow-xs"
           aria-labelledby="task-center-audit-heading"
         >
-          <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-6">
+          <div className="flex flex-col gap-3 px-4 py-4 @2xl:flex-row @2xl:items-center @2xl:justify-between @3xl:px-6">
             <h2
               id="task-center-audit-heading"
-              className="flex items-center gap-2 text-base font-semibold text-text-primary"
+              className="flex shrink-0 items-center gap-2 text-base font-semibold text-text-primary"
             >
-              <span aria-hidden className="i-ri-file-list-3-line size-4 text-text-tertiary" />
-              调用审计
-            </h2>
-            <InputGroup className="h-9 rounded-xl sm:w-64">
-              <InputGroupInput
-                aria-label="按 Key / 资产 / 工具搜索"
-                role="searchbox"
-                placeholder="按 Key / 资产 / 工具搜索"
-                value={auditQuery}
-                onChange={(event) => {
-                  setAuditQuery(event.target.value)
-                  setAuditPage(1)
-                }}
+              <span
+                aria-hidden
+                className="i-ri-file-list-3-line size-5 text-util-colors-blue-blue-600"
               />
-              <InputGroupAddon>
-                <span aria-hidden className="i-ri-search-line size-4 text-text-tertiary" />
-              </InputGroupAddon>
-            </InputGroup>
+              调用审计
+              <span className="rounded-md bg-state-base-hover px-1.5 py-0.5 system-xs-medium text-text-tertiary tabular-nums">
+                {filteredAudit.length}
+              </span>
+            </h2>
+            <SearchInput
+              className="h-9 border-divider-regular bg-components-panel-bg @2xl:w-64"
+              aria-label="按 Key / 资产 / 工具搜索"
+              placeholder="按 Key / 资产 / 工具搜索"
+              value={auditQuery}
+              onValueChange={(value) => {
+                setAuditQuery(value)
+                setAuditPage(1)
+              }}
+            />
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-160 text-start text-xs">
-              <thead className="border-y border-divider-subtle bg-background-section-burn text-text-tertiary">
+            <table
+              aria-labelledby="task-center-audit-heading"
+              className="w-full table-fixed system-sm-regular @max-3xl:block"
+            >
+              <colgroup className="@max-3xl:hidden">
+                <col className="w-48" />
+                <col className="w-[16%]" />
+                <col />
+                <col className="w-[22%]" />
+                <col className="w-26" />
+                <col className="w-24" />
+              </colgroup>
+              <thead className="border-y border-divider-subtle bg-background-section system-xs-medium text-text-tertiary @max-3xl:sr-only">
                 <tr>
-                  <th className="px-4 py-3 ps-5 font-medium sm:ps-6" scope="col">
+                  <th className="px-3 py-3 ps-6 text-start font-medium" scope="col">
                     时间
                   </th>
-                  <th className="px-4 py-3 font-medium" scope="col">
+                  <th className="px-3 py-3 text-start font-medium" scope="col">
                     Key
                   </th>
-                  <th className="px-4 py-3 font-medium" scope="col">
+                  <th className="px-3 py-3 text-start font-medium" scope="col">
                     资产
                   </th>
-                  <th className="px-4 py-3 font-medium" scope="col">
+                  <th className="px-3 py-3 text-start font-medium" scope="col">
                     工具
                   </th>
-                  <th className="px-4 py-3 font-medium" scope="col">
+                  <th className="px-3 py-3 text-start font-medium" scope="col">
                     结果
                   </th>
-                  <th className="px-4 py-3 pe-5 font-medium sm:pe-6" scope="col">
+                  <th className="px-3 py-3 pe-6 text-end font-medium" scope="col">
                     耗时
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-divider-subtle text-text-secondary">
+              <tbody className="divide-y divide-divider-subtle text-text-secondary @max-3xl:block @max-3xl:border-t @max-3xl:border-divider-subtle">
                 {pagedAudit.length === 0 ? (
-                  <tr>
-                    <td className="px-4 py-10 text-center text-sm text-text-tertiary" colSpan={6}>
+                  <tr className="@max-3xl:block">
+                    <td
+                      className="px-4 py-10 text-center text-sm text-text-tertiary @max-3xl:block"
+                      colSpan={6}
+                    >
                       暂无
                     </td>
                   </tr>
                 ) : (
                   pagedAudit.map((a) => (
-                    <tr key={a.id} className="hover:bg-state-base-hover">
-                      <td className="px-4 py-3 ps-5 whitespace-nowrap tabular-nums sm:ps-6">
-                        {new Date(a.ts).toLocaleString()}
+                    <tr key={a.id} className={RECORD_ROW_CLASS}>
+                      <td className="whitespace-nowrap tabular-nums @max-3xl:col-start-1 @max-3xl:row-start-4 @max-3xl:system-xs-regular @max-3xl:text-text-tertiary">
+                        {formatTime(a.ts / 1000, 'YYYY-MM-DD HH:mm:ss')}
                       </td>
-                      <td className="px-4 py-3 break-all">{a.keyName ?? '-'}</td>
-                      <td className="px-4 py-3 break-all">{a.asset ?? '-'}</td>
-                      <td className="px-4 py-3 font-mono break-all text-text-primary">{a.tool}</td>
-                      <td className="px-4 py-3 whitespace-nowrap">
-                        <span className={a.ok ? 'text-text-success' : 'text-text-destructive'}>
-                          {a.ok ? '成功' : '失败'}
+                      <td className="wrap-anywhere @max-3xl:col-span-2 @max-3xl:row-start-2">
+                        <span aria-hidden className="me-2 text-text-tertiary @3xl:hidden">
+                          Key
                         </span>
+                        {a.keyName ?? '-'}
                       </td>
-                      <td className="px-4 py-3 pe-5 tabular-nums sm:pe-6">{a.ms}ms</td>
+                      <td className="wrap-anywhere @max-3xl:col-span-2 @max-3xl:row-start-3">
+                        <span aria-hidden className="me-2 text-text-tertiary @3xl:hidden">
+                          资产
+                        </span>
+                        {a.asset ?? '-'}
+                      </td>
+                      <td className="font-mono wrap-anywhere text-text-primary @max-3xl:col-start-1 @max-3xl:row-start-1">
+                        {a.tool}
+                      </td>
+                      <td className="@max-3xl:col-start-2 @max-3xl:row-start-1 @max-3xl:text-end">
+                        <StatusBadge
+                          tone={a.ok ? 'success' : 'error'}
+                          label={a.ok ? '成功' : '失败'}
+                        />
+                      </td>
+                      <td className="text-end tabular-nums @max-3xl:col-start-2 @max-3xl:row-start-4 @max-3xl:system-xs-regular @max-3xl:text-text-tertiary">
+                        {a.ms} ms
+                      </td>
                     </tr>
                   ))
                 )}

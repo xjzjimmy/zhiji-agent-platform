@@ -330,6 +330,41 @@ after 15 minutes.
 
 5. In the same chat, ask 智己 to check the request ID. `workspace_access_status`
    reports the terminal decision and returns the result of an approved operation.
+   A pending or processing request ends the text turn with a notice. A claim
+   without a published result expires at the original deadline.
+
+## Authorize a read-only directory in chat
+
+This optional mode uses the account, tenant and private queue configured above.
+Choose a dedicated POSIX project directory as the maximum scope. Keep the queue
+and private configuration outside the shared tree. Mount the directory read-only
+on the Agent backend only. The sandbox does not receive this mount.
+
+Set `ZHIJI_WORKSPACE_CHAT_ROOT` on the Docker host to the absolute project
+directory (for example `/srv/zhiji`). Merge
+`docker-compose.workspace-chat.yaml` after `docker-compose.workspace-approvals.yaml`
+and the deployment's other overrides. The overlay sets
+`DIFY_AGENT_WORKSPACE_CHAT_ROOT` to the matching path in the backend container.
+Recreate the Agent backend with the updated code and Compose configuration.
+
+In a signed-in Console chat, send one command as its own message without attachments.
+For a root named `zhiji`, these commands work without a model decision.
+
+| Message | Effect |
+| --- | --- |
+| `授权目录 zhiji/docs` | Grant this conversation read-only access to the existing subdirectory and its descendants. |
+| `扩大工作区到 zhiji` | Replace the current grant with the whole configured project directory. |
+| `查看目录授权` | Show the active directory. |
+| `撤销目录授权` | Revoke future reads in this conversation. |
+
+Grants are stored in the private queue per tenant, account, conversation and root.
+They survive container restarts and are independent of message history. Revocation
+does not erase previously returned content. An absolute path inside the grant
+or a path relative to the grant can be used for `workspace_access_request`.
+Use `list` with `.` for the active directory. Lists return at most 256 entries,
+and `read` returns regular UTF-8 files of at most 64 KiB. Hidden paths, symlinks
+and common credential files are excluded. Keep other sensitive data outside the
+mount. Writes still require the host operator's one-time approval.
 
 ## Validate the E2B Compose deployment
 

@@ -9,6 +9,8 @@ from pathlib import Path
 from typing import Literal
 from uuid import uuid4
 
+from dify_agent.runtime.workspace_directory import ChatDirectory
+
 
 WorkspaceOperation = Literal["list", "read", "write"]
 _APPROVAL_TTL_SECONDS = 15 * 60
@@ -21,6 +23,17 @@ class WorkspaceApprovals:
     directory: Path
     tenant_id: str
     user_id: str
+    chat_root: Path | None = None
+    rea_dependency_directory: Path | None = None
+    rea_agent_id: str = ""
+    rea_offline_directory: str = ""
+
+    def chat_directory(self, conversation_id: str) -> ChatDirectory | None:
+        if self.chat_root is None:
+            return None
+        return ChatDirectory.for_conversation(
+            self.chat_root, self.directory, self.tenant_id, self.user_id, conversation_id
+        )
 
     def request(
         self,
@@ -30,6 +43,11 @@ class WorkspaceApprovals:
         reason: str,
         content: str | None,
     ) -> dict[str, object]:
+        chat = self.chat_directory(conversation_id)
+        if chat is not None and operation in {"list", "read"}:
+            if content is not None:
+                raise ValueError("Provide content for write requests only.")
+            return chat.access(operation, path, _MAX_TEXT_BYTES)
         if len(path.encode("utf-8")) > 512 or "\\" in path or ":" in path or "\x00" in path:
             raise ValueError("Use a workspace-relative path with forward slashes.")
         if not (path == "." and operation == "list") and any(part in {"", ".", ".."} for part in path.split("/")):
@@ -84,9 +102,14 @@ class WorkspaceApprovals:
         try:
             result = json.loads((self.directory / f"{request_id}.result.json").read_text(encoding="utf-8"))
         except FileNotFoundError:
-            if (self.directory / f"{request_id}.claim").exists():
-                # The operator may publish a result between the result read and the claim check.
-                return {"request_id": request_id, "status": "processing"}
-            status = "expired" if time.time() >= request["expires_at"] else "pending"
-            return {"request_id": request_id, "status": status}
+            # A crashed operator can leave a claim behind. A published result
+            # still wins, but a claim alone must not keep a request alive forever.
+            if time.time() >= request["expires_at"]:
+                return {"request_id": request_id, "status": "expired"}
+            claimed = (self.directory / f"{request_id}.claim").exists()
+            return {
+                "request_id": request_id,
+                "status": "processing" if claimed else "pending",
+                "expires_at": request["expires_at"],
+            }
         return {**result, "request_id": request_id}

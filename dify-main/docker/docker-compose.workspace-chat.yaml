@@ -1,0 +1,13 @@
+# Merge after docker-compose.workspace-approvals.yaml on a POSIX Docker host.
+# Keep this bind off local_sandbox. Only account-scoped directory tools may use it.
+services:
+  agent_backend:
+    environment:
+      DIFY_AGENT_WORKSPACE_CHAT_ROOT: ${ZHIJI_WORKSPACE_CHAT_ROOT:?Choose the maximum host directory for chat access}
+    volumes:
+      - type: bind
+        source: ${ZHIJI_WORKSPACE_CHAT_ROOT:?Choose the maximum host directory for chat access}
+        target: ${ZHIJI_WORKSPACE_CHAT_ROOT:?Choose the maximum host directory for chat access}
+        read_only: true
+        bind:
+          create_host_path: false

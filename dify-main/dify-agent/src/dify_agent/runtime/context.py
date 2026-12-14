@@ -51,6 +51,7 @@ class Services:
 class RunResources:
     leases: dict[str, RuntimeLease] = field(default_factory=dict)
     shells: dict[str, ShellSession] = field(default_factory=dict)
+    rea_notice: str | None = None
 
 
 @dataclass

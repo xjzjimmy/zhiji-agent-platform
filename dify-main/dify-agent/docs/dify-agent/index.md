@@ -15,7 +15,8 @@ validated models are copies, so mutations require explicit
 read and modify across awaits execute sequentially.
 
 `deps.services` borrows lifespan clients and server settings. `deps.resources`
-holds only operation leases, shell sessions and temporary credentials. The
+holds operation leases, shell sessions, temporary credentials and the current
+turn's optional REA dependency notice. The notice is never a grant. The
 capability that acquires a resource releases it in `wrap_run` using `finally`,
 including failures and cancellation. The API owns durable Binding/Workspace
 retirement and saves snapshots in the owning session.
@@ -28,6 +29,12 @@ import path. Cross-module references live in Config, for example
 `execution_context`, `runtime`, and `shell`; the loader validates their targets
 before I/O. Instruction ordering is unspecified. Native capability ordering
 preserves Runtime → Shell → Config resource scopes.
+
+When the [REA package reader](../../../../ops/rea-dependencies/README.md) is
+configured, an authorized REA chat can ask to install its pinned dependencies
+after a missing-provider result from the API. Only a standalone command from
+the same signed-in account and conversation can consume the private ticket.
+Successful installation retries the original package summary once.
 
 An enabled Local runtime requires a nonblank deployment auth token matching
 shellctl. When shellctl path isolation is enabled, Landlock setup errors abort
@@ -56,6 +63,13 @@ provider content rejection before the first chunk retries once with text.
 Only the latest four attachments remain active within a run; historical
 attachments become locator-bearing text when the next run loads history,
 including when the model or enabled modules change.
+
+For an explicitly configured Console account, the shell layer can handle
+[read-only directory grants](guide/index.md#authorize-a-read-only-directory-in-chat).
+It accepts a grant or revocation only from the current user message. Text turns
+that require manual workspace approval return a notice immediately. Three
+matching non-retryable unavailability failures from a tool in a workspace-enabled
+turn stop further attempts and return an explanation.
 
 The sandbox's installed `zhiji-agent` CLI can read the saved Agent Soul system
 prompt with `zhiji-agent config prompt pull [--to PATH]`. It writes UTF-8 text to

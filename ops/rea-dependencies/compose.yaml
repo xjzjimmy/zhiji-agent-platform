@@ -1,0 +1,47 @@
+# Merge after the workspace chat overlay. No host sockets, published ports or shell mounts.
+services:
+  rea_metadata:
+    image: ${ZHIJI_READER_IMAGE:?Set the REA metadata reader image}
+    pull_policy: never
+    restart: unless-stopped
+    network_mode: none
+    init: true
+    user: "1001:1001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 3g
+    cpus: 2
+    pids_limit: 160
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=1024m,mode=1777
+    volumes:
+      - rea_requests:/run/rea-deps
+      - rea_runtime:/opt/reader
+      - type: bind
+        source: ${ZHIJI_REA_SAMPLES:?Set the dedicated APK directory}
+        target: /app/workspace
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${ZHIJI_REA_PACKAGES:?Set the offline package directory}
+        target: /packages
+        read_only: true
+        bind: {create_host_path: false}
+    healthcheck:
+      test: ["CMD","node","-e","require('node:http').get({socketPath:'/run/rea-deps/reader.sock',path:'/health'},r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+  agent_backend:
+    image: ${ZHIJI_APPROVAL_AGENT_IMAGE:?Set the Agent image}
+    pull_policy: never
+    environment:
+      DIFY_AGENT_REA_DEPENDENCY_DIRECTORY: /run/rea-deps
+      DIFY_AGENT_REA_AGENT_ID: ${ZHIJI_REA_AGENT_ID:?Set the approved Agent ID}
+      DIFY_AGENT_REA_OFFLINE_DIRECTORY: ${ZHIJI_REA_PACKAGES:?Set the offline package directory}
+    volumes:
+      - rea_requests:/run/rea-deps
+volumes:
+  rea_requests:
+  rea_runtime:

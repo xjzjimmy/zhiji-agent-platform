@@ -1,0 +1,46 @@
+services:
+  nginx:
+    volumes:
+      - ${OPENCODE_MANAGEMENT_DIR:?}/management-gateway.conf:/etc/nginx/conf.d/management-gateway.conf:ro
+
+  management-gateway:
+    image: zhiji-management-gateway:opencode-private-2.4.4
+    build:
+      context: ${OPENCODE_MANAGEMENT_DIR:?}
+      dockerfile: Dockerfile.gateway
+    environment:
+      OPENCODE_REVIEW_URL: http://opencode-review:18300/review
+    depends_on:
+      opencode-review:
+        condition: service_healthy
+
+  opencode-review:
+    image: zhiji-management-opencode:2.4.4
+    build:
+      context: ${OPENCODE_MANAGEMENT_DIR:?}
+    env_file:
+      - path: ${OPENCODE_MANAGEMENT_DIR:?}/../../data/opencode-review.env
+        format: raw
+    environment:
+      OPENCODE_REVIEW_MODEL: yian/Yian
+    networks:
+      - management_private
+      - opencode_egress
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:18300/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 4s
+      retries: 8
+
+  ssrf_proxy:
+    volumes:
+      - ${OPENCODE_MANAGEMENT_DIR:?}/squid.conf.template:/etc/squid/squid.conf.template:ro
+
+networks:
+  opencode_egress:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24

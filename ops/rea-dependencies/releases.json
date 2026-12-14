@@ -1,0 +1,14 @@
+[
+  {
+    "file": "jadx-headless-mcp-0.7.1-all.jar",
+    "url": "https://github.com/1013503897/jadx-headless-mcp/releases/download/v0.7.1/jadx-headless-mcp-0.7.1-all.jar",
+    "sha256": "6e5eacf500b64292bfb73c49797c1958f6ee44646e43e868039ae7feb573ff75",
+    "size": 42619858
+  },
+  {
+    "file": "jdk21.tar.gz",
+    "url": "https://corretto.aws/downloads/resources/21.0.13.1.2/amazon-corretto-21.0.13.1.2-linux-aarch64.tar.gz",
+    "sha256": "55751c47c7e3be3b33af43ccdcf3a6f4814d308390b7400477594d421bd16a53",
+    "size": 207377896
+  }
+]

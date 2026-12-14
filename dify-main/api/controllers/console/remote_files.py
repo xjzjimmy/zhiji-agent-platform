@@ -53,6 +53,7 @@ register_response_schema_models(console_ns, FileWithSignedUrl, RemoteFileInfo)
 @console_ns.route("/remote-files/<path:url>")
 class GetRemoteFileInfo(Resource):
     @error_responses(
+        FileTooLargeError,
         RemoteFileAccessDeniedError,
         RemoteFileInvalidResponseError,
         RemoteFileInvalidUrlError,
@@ -64,6 +65,7 @@ class GetRemoteFileInfo(Resource):
         responses={
             400: "Invalid, blocked, or inaccessible remote file URL",
             404: "Remote file not found",
+            413: "File too large",
             502: "Remote file unavailable or returned an invalid response",
             500: "Internal server error",
         }
@@ -86,8 +88,10 @@ class GetRemoteFileInfo(Resource):
             raise RemoteFileAccessDeniedError from error
         except RemoteFileUnavailableServiceError as error:
             raise RemoteFileUnavailableError from error
-        except (RemoteFileInvalidResponseServiceError, services.errors.file.FileTooLargeError) as error:
+        except RemoteFileInvalidResponseServiceError as error:
             raise RemoteFileInvalidResponseError from error
+        except services.errors.file.FileTooLargeError as error:
+            raise FileTooLargeError(error.description or "File size exceeded.") from error
 
         return dump_response(
             RemoteFileInfo,

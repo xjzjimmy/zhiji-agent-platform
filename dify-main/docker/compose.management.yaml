@@ -1,0 +1,88 @@
+name: zhiji-management
+services:
+  agent_backend:
+    image: zhiji-agent-backend:20261204-62c139d6
+    pull_policy: never
+  api:
+    image: ${MGMT_API_IMAGE:-zhiji-management-api:${MANAGEMENT_RELEASE}}
+    platform: ${API_PLATFORM:-linux/arm64}
+    pull_policy: never
+    build:
+      context: ..
+      dockerfile: api/Dockerfile
+    environment:
+      MIGRATION_ENABLED: "true"
+      PLATFORM_GATEWAY_ADMIN_URL: ${PLATFORM_GATEWAY_ADMIN_URL:-http://management-gateway:18100}
+    networks:
+      - management_private
+  web:
+    image: ${MGMT_WEB_IMAGE:-zhiji-management-web:assets-v2}
+    platform: ${WEB_PLATFORM:-linux/arm64}
+    pull_policy: never
+    build:
+      context: ..
+      dockerfile: web/Dockerfile
+  worker: &management_worker
+    image: ${MGMT_API_IMAGE:-zhiji-management-api:${MANAGEMENT_RELEASE}}
+    platform: ${API_PLATFORM:-linux/arm64}
+    pull_policy: never
+  worker_beat: *management_worker
+  api_websocket: *management_worker
+  plugin_daemon:
+    ports: !reset []
+  ssrf_proxy:
+    image: docker.m.daocloud.io/ubuntu/squid:latest
+    networks:
+      - management_private
+  nginx:
+    ports: !override
+      - "18880:80"
+      - "18101:18101"
+    networks:
+      - default
+      - management_private
+    depends_on:
+      management-gateway:
+        condition: service_healthy
+  rea-management:
+    image: zhiji-management-rea:f22dc512-6.10.1
+    pull_policy: never
+    networks:
+      - management_private
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:18090/health').then(r=>r.json()).then(h=>process.exit(h.ok&&h.upstream?.name==='rea'?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 4s
+      retries: 8
+  management-gateway:
+    image: zhiji-management-gateway:assets-v2
+    pull_policy: never
+    depends_on:
+      rea-management:
+        condition: service_healthy
+    environment:
+      PORT: "18100"
+      DATA_DIR: /data
+      ADMIN_TOKEN: ${PLATFORM_GATEWAY_ADMIN_TOKEN:?Missing management token}
+      SHANNON_ADAPTER_URL: ""
+      SHANNON_CMD: ""
+      REA_UPSTREAM_URL: http://rea-management:18090/sse
+      REA_ALLOWLIST: binary_session,current_document,list_documents,inspect_elf_notes
+    volumes:
+      - management_gateway_data:/data
+    networks:
+      - management_private
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:18100/health').then(r=>r.json()).then(h=>process.exit(h.ok&&h.assets?.some(a=>a.id==='shannon'&&a.health?.mode==='simulated')?0:1)).catch(()=>process.exit(1))"]
+      timeout: 4s
+      interval: 10s
+      retries: 6
+    restart: unless-stopped
+volumes:
+  management_gateway_data:
+networks:
+  management_private:
+    internal: true
