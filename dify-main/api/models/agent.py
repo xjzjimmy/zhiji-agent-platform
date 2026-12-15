@@ -178,6 +178,24 @@ class AgentDefaultFieldsDCMixin(DefaultFieldsDCMixin, kw_only=True):
     )
 
 
+class AgentTaskRun(AgentDefaultFieldsDCMixin, TypeBase, kw_only=True):
+    """One accepted backend run per published message, independent of the chat stream."""
+
+    __tablename__ = "agent_task_runs"
+    __table_args__ = (
+        UniqueConstraint("message_id", name="agent_task_runs_message_unique"),
+        Index("agent_task_runs_app_updated_idx", "tenant_id", "app_id", "updated_at"),
+    )
+
+    tenant_id: Mapped[str] = mapped_column(StringUUID)
+    app_id: Mapped[str] = mapped_column(StringUUID)
+    message_id: Mapped[str] = mapped_column(StringUUID, sa.ForeignKey("messages.id", ondelete="CASCADE"))
+    status: Mapped[str] = mapped_column(String(16))
+    calls: Mapped[int] = mapped_column(default=0)
+    returned: Mapped[int] = mapped_column(default=0)
+    result: Mapped[str | None] = mapped_column(LongText, default=None)
+
+
 class Agent(AgentDefaultFieldsDCMixin, TypeBase, kw_only=True):
     """Agent Soul and source lineage; ``AgentWorkspaceBinding.id`` identifies each materialized participant."""
 

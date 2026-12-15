@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef } from 'react'
 
 type UseChatLayoutOptions = {
   chatList: ChatItem[]
+  followContentResize?: boolean
   sidebarCollapseState?: boolean
 }
 
@@ -15,7 +16,11 @@ const setStyleValue = (
   if (element.style[property] !== value) element.style[property] = value
 }
 
-export const useChatLayout = ({ chatList, sidebarCollapseState }: UseChatLayoutOptions) => {
+export const useChatLayout = ({
+  chatList,
+  followContentResize,
+  sidebarCollapseState,
+}: UseChatLayoutOptions) => {
   const chatContainerRef = useRef<HTMLDivElement>(null)
   const chatContainerInnerRef = useRef<HTMLDivElement>(null)
   const chatFooterRef = useRef<HTMLDivElement>(null)
@@ -128,6 +133,16 @@ export const useChatLayout = ({ chatList, sidebarCollapseState }: UseChatLayoutO
       }
     }
   }, [scheduleResizeObserverUpdate])
+
+  useEffect(() => {
+    const content = chatContainerInnerRef.current
+    if (!followContentResize || !content) return
+
+    // Restored Markdown and tool activity can expand after the initial scroll.
+    const observer = new ResizeObserver(handleScrollToBottom)
+    observer.observe(content)
+    return () => observer.disconnect()
+  }, [followContentResize, handleScrollToBottom])
 
   useEffect(() => {
     const setUserScrolled = () => {

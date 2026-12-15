@@ -25,7 +25,7 @@ from models.agent_config_entities import (
     WorkflowNodeJobConfig,
     WorkflowPreviousNodeOutputRef,
 )
-from services.agent.observability_contracts import AgentSessionIdentity, AgentSessionSource
+from services.agent.observability_contracts import AgentSessionIdentity, AgentSessionSource, AgentTaskStatus
 from services.entities.agent_entities import (
     ComposerCandidateCapabilities,
     ComposerSaveStrategy,
@@ -152,6 +152,39 @@ class AgentLogSourceListResponse(ResponseModel):
     groups: list[AgentLogSourceGroupResponse]
 
 
+class AgentTaskArtifactResponse(ResponseModel):
+    name: str
+    size: int
+    download_url: str
+
+
+class AgentTaskReportResponse(ResponseModel):
+    task_id: str
+    status: Literal["queued", "running", "paused", "succeeded", "failed", "canceled"]
+    phase: str
+    completed: int | None = None
+    total: int | None = None
+    origin: Literal["agent", "verified"]
+    reported_at: int
+    artifact: AgentTaskArtifactResponse | None = None
+
+
+class AgentGatewaySummaryResponse(ResponseModel):
+    calls: int
+    turns: int
+    last_call_at: int
+    reports: list[AgentTaskReportResponse]
+
+
+class AgentTaskRunResponse(ResponseModel):
+    task_id: str
+    status: AgentTaskStatus
+    calls: int
+    returned: int
+    started_at: int
+    updated_at: int
+
+
 class AgentSessionItemResponse(ResponseModel):
     conversation_id: str
     title: str
@@ -160,6 +193,8 @@ class AgentSessionItemResponse(ResponseModel):
     can_resume: bool
     created_at: int
     updated_at: int
+    gateway: AgentGatewaySummaryResponse | None = None
+    task: AgentTaskRunResponse | None = None
 
 
 class AgentSessionListResponse(ResponseModel):
@@ -198,6 +233,7 @@ class AgentLogFeedbackResponse(ResponseModel):
 
 
 class AgentLogMessageItemResponse(ResponseModel):
+    task: AgentTaskRunResponse | None = None
     id: str
     message_id: str
     conversation_id: str

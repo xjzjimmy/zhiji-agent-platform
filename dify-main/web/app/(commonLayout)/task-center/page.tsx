@@ -1,10 +1,19 @@
 'use client'
 
 import type { AgentLogConversationItemResponse } from '@dify/contracts/api/console/agent/types.gen'
-import type { ReactNode } from 'react'
-import type { ShannonTaskRow } from './task-table'
+import type { GatewayRow, ShannonTaskRow } from './task-table'
 import { Button } from '@langgenius/dify-ui/button'
-import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query'
+import { cn } from '@langgenius/dify-ui/cn'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectItemIndicator,
+  SelectItemText,
+  SelectTrigger,
+  SelectValue,
+} from '@langgenius/dify-ui/select'
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useDebounce } from 'ahooks'
 import Cookies from 'js-cookie'
 import { useCallback, useEffect, useId, useMemo, useState } from 'react'
@@ -14,7 +23,10 @@ import { API_PREFIX, CSRF_COOKIE_NAME, CSRF_HEADER_NAME } from '@/config'
 import { getAgentACLCapabilities } from '@/features/agent-v2/acl'
 import useTimestamp from '@/hooks/use-timestamp'
 import { consoleQuery } from '@/service/console'
-import { StatusBadge, TaskTable } from './task-table'
+import { SessionTasks } from './session-tasks'
+import { StatusBadge } from './task-status'
+import { SHANNON_NAME, TaskTable } from './task-table'
+import { TASK_PAGE_SIZE, useSessionTasks } from './use-session-tasks'
 
 type AuditRow = {
   id: string
@@ -29,7 +41,7 @@ type Status = {
   shannonTasks?: ShannonTaskRow[]
 }
 
-const TASK_PAGE_SIZE = 10
+type TaskView = 'sessions' | 'gateway' | 'logs'
 const AUDIT_PAGE_SIZE = 20
 const RECORD_ROW_CLASS =
   'transition-colors hover:bg-background-section @max-3xl:grid @max-3xl:grid-cols-[minmax(0,1fr)_auto] @max-3xl:items-center @max-3xl:gap-x-3 @max-3xl:gap-y-2 @max-3xl:px-4 @max-3xl:py-3 @3xl:[&>td]:px-3 @3xl:[&>td]:py-3 @3xl:[&>td:first-child]:ps-6 @3xl:[&>td:last-child]:pe-6'
@@ -63,35 +75,6 @@ const AGENT_STATUS_TONES = {
   failed: 'error',
   paused: 'warning',
 } as const
-
-function ScopeSelect({
-  label,
-  value,
-  onChange,
-  children,
-}: {
-  label: string
-  value: string
-  onChange: (next: string) => void
-  children: ReactNode
-}) {
-  return (
-    <div className="relative min-w-0 @lg:w-52 @lg:shrink-0">
-      <select
-        aria-label={label}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        className="h-9 w-full min-w-0 cursor-pointer appearance-none rounded-lg border border-divider-regular bg-components-panel-bg ps-3 pe-8 system-sm-medium text-text-primary transition-colors hover:bg-background-default-hover focus-visible:ring-2 focus-visible:ring-state-accent-solid focus-visible:outline-hidden"
-      >
-        {children}
-      </select>
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute end-2.5 top-1/2 i-ri-arrow-down-s-line size-4 -translate-y-1/2 text-text-tertiary"
-      />
-    </div>
-  )
-}
 
 function Pager({
   page,
@@ -134,7 +117,7 @@ function Pager({
 
 export default function TaskCenterPage() {
   const refreshLabelId = useId()
-  const { t } = useTranslation(['evaluation', 'knowledgeSpace'])
+  const { t } = useTranslation(['evaluation', 'knowledgeSpace', 'agentRoster', 'common', 'agentV2'])
   const { formatTime } = useTimestamp()
   const [tasks, setTasks] = useState<ShannonTaskRow[]>([])
   const [audit, setAudit] = useState<AuditRow[]>([])
@@ -142,7 +125,9 @@ export default function TaskCenterPage() {
   const [auditQuery, setAuditQuery] = useState('')
   const [taskPage, setTaskPage] = useState(1)
   const [auditPage, setAuditPage] = useState(1)
-  const [scope, setScope] = useState('shannon')
+  const queryClient = useQueryClient()
+  const [view, setView] = useState<TaskView>('sessions')
+  const [scope, setScope] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
 
@@ -153,13 +138,57 @@ export default function TaskCenterPage() {
       getNextPageParam: (last) => (last.has_more ? last.page + 1 : undefined),
     }),
   )
+  const { fetchNextPage, hasNextPage, isFetching, isFetchNextPageError } = roster
+  useEffect(() => {
+    if (hasNextPage && !isFetching && !isFetchNextPageError) void fetchNextPage()
+  }, [fetchNextPage, hasNextPage, isFetching, isFetchNextPageError])
   const agents =
     roster.data?.pages
       .flatMap((page) => page.data)
       .filter((agent) => getAgentACLCapabilities(agent.permission_keys).canManageLogs) ?? []
-  const selectedAgent = agents.find((agent) => agent.id === scope)
-  const agentScope = scope !== 'shannon' && selectedAgent ? scope : ''
-  const debouncedTaskQuery = useDebounce(taskQuery.trim(), { wait: 300 })
+  // Gateway tasks identify Shannon by source only. Use the roster ID whenever available.
+  const shannonId =
+    agents.find((agent) => agent.name.trim().toLowerCase() === SHANNON_NAME.toLowerCase())?.id ??
+    'native'
+  const options = agents.map((agent) => ({ value: agent.id, label: agent.name }))
+  if (
+    view === 'gateway' &&
+    shannonId === 'native' &&
+    !roster.isPending &&
+    !hasNextPage &&
+    tasks.length
+  ) {
+    options.push({ value: shannonId, label: SHANNON_NAME })
+  }
+  if (view !== 'logs') {
+    options.unshift({
+      value: '',
+      label: t(($) => $['taskCenter.allAgents'], { ns: 'agentRoster' }),
+    })
+  }
+  const selected = options.find((item) => item.value === scope) ?? options[0]
+  const activeScope = selected?.value ?? ''
+  const agentScope = view === 'logs' ? activeScope : ''
+  const includeNative = view === 'gateway' && (!activeScope || activeScope === shannonId)
+  const debouncedSearch = useDebounce(taskQuery.trim(), { wait: 300 })
+  const debouncedTaskQuery = taskQuery.trim() ? debouncedSearch : ''
+  const sessions = useSessionTasks(
+    view === 'logs' ? [] : agents.filter((agent) => !activeScope || agent.id === activeScope),
+    debouncedTaskQuery,
+    taskPage,
+    view === 'gateway',
+  )
+  const views = [
+    { key: 'sessions', label: t(($) => $['taskCenter.sessions'], { ns: 'agentRoster' }) },
+    { key: 'gateway', label: t(($) => $['taskCenter.gateway'], { ns: 'agentRoster' }) },
+    { key: 'logs', label: t(($) => $['taskCenter.logs'], { ns: 'agentRoster' }) },
+  ] as const
+  const changeView = (next: TaskView) => {
+    if (scope === 'native') setScope('')
+    setView(next)
+    setTaskQuery('')
+    setTaskPage(1)
+  }
   const agentLogs = useQuery({
     ...consoleQuery.agent.byAgentId.logs.get.queryOptions({
       input: {
@@ -174,7 +203,6 @@ export default function TaskCenterPage() {
       },
     }),
     enabled: Boolean(agentScope),
-    placeholderData: keepPreviousData,
     refetchInterval: agentScope ? 10000 : undefined,
   })
   const agentRows = agentScope ? (agentLogs.data?.data ?? []) : []
@@ -184,14 +212,14 @@ export default function TaskCenterPage() {
     setLoading(true)
     setError('')
     try {
-      const [s, a] = await Promise.all([
+      const [s, a] = await Promise.allSettled([
         api<Status>('/platform/gateway/status'),
         api<{ audit: AuditRow[] }>('/platform/gateway/audit?limit=1000'),
       ])
-      setTasks(s.shannonTasks ?? [])
-      setAudit(a.audit ?? [])
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
+      if (s.status === 'fulfilled') setTasks(s.value.shannonTasks ?? [])
+      if (a.status === 'fulfilled') setAudit(a.value.audit ?? [])
+      const failed = [s, a].find((result) => result.status === 'rejected')
+      if (failed?.status === 'rejected') setError(String(failed.reason))
     } finally {
       setLoading(false)
     }
@@ -214,26 +242,26 @@ export default function TaskCenterPage() {
       succeeded: t(($) => $['history.status.completed']),
       failed: t(($) => $['history.status.failed']),
       canceled: t(($) => $['history.status.cancelled']),
+      paused: AGENT_STATUS_LABELS.paused,
     }),
     [t],
   )
 
   const filteredTasks = useMemo(() => {
-    const q = taskQuery.trim().toLowerCase()
-    return tasks
-      .filter(
-        (task) =>
-          !q ||
-          [
-            task.task_id,
-            task.target,
-            task.status,
-            taskLabels[task.status] ?? '',
-            task.phase ?? '',
-          ].some((v) => v.toLowerCase().includes(q)),
-      )
-      .sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0))
-  }, [tasks, taskQuery, taskLabels])
+    if (!includeNative) return []
+    const q = debouncedTaskQuery.toLowerCase()
+    return tasks.filter(
+      (task) =>
+        !q ||
+        [
+          task.task_id,
+          task.target,
+          task.status,
+          taskLabels[task.status] ?? '',
+          task.phase ?? '',
+        ].some((v) => v.toLowerCase().includes(q)),
+    )
+  }, [tasks, debouncedTaskQuery, taskLabels, includeNative])
 
   const filteredAudit = useMemo(() => {
     const q = auditQuery.trim().toLowerCase()
@@ -245,8 +273,33 @@ export default function TaskCenterPage() {
     )
   }, [audit, auditQuery])
 
-  const taskSearchLabel = agentScope ? '搜索会话标题或内容' : '按任务 ID / 目标 / 状态搜索'
-  const pagedTasks = filteredTasks.slice((taskPage - 1) * TASK_PAGE_SIZE, taskPage * TASK_PAGE_SIZE)
+  const total = view === 'logs' ? agentTotal : sessions.total + filteredTasks.length
+  const taskSearchLabel =
+    view !== 'gateway'
+      ? '搜索会话标题或内容'
+      : t(($) => $['taskCenter.taskOrSession'], { ns: 'agentRoster' })
+  const gatewayRows: GatewayRow[] = filteredTasks.map((task) => ({
+    kind: 'native',
+    task,
+    timestamp: task.createdAt ?? 0,
+    key: `native:${task.task_id}`,
+  }))
+  if (view === 'gateway') {
+    for (const session of sessions.rows) {
+      if (session.gateway) {
+        gatewayRows.push({
+          kind: 'activity',
+          session,
+          activity: session.gateway,
+          key: `${session.agent.id}:${session.conversation_id}:${session.task?.task_id ?? ''}`,
+          timestamp: session.gateway.last_call_at * 1000,
+        })
+      }
+    }
+  }
+  const pagedTasks = gatewayRows
+    .sort((a, b) => b.timestamp - a.timestamp || b.key.localeCompare(a.key))
+    .slice((taskPage - 1) * TASK_PAGE_SIZE, taskPage * TASK_PAGE_SIZE)
   const pagedAudit = filteredAudit.slice(
     (auditPage - 1) * AUDIT_PAGE_SIZE,
     auditPage * AUDIT_PAGE_SIZE,
@@ -274,7 +327,18 @@ export default function TaskCenterPage() {
             variant="secondary"
             size="large"
             className="h-9 shrink-0 rounded-lg"
-            onClick={() => void load()}
+            onClick={() => {
+              void load()
+              void roster.refetch()
+              if (agentScope) void agentLogs.refetch()
+              if (view !== 'logs') {
+                const sessionApi = consoleQuery.agent.byAgentId.sessions
+                void queryClient.invalidateQueries({ queryKey: sessionApi.get.key() })
+                void queryClient.invalidateQueries({
+                  queryKey: sessionApi.byConversationId.messages.get.key(),
+                })
+              }
+            }}
             loading={loading}
             aria-labelledby={refreshLabelId}
           >
@@ -283,7 +347,7 @@ export default function TaskCenterPage() {
           </Button>
         </div>
 
-        {error ? (
+        {error && view === 'gateway' ? (
           <div
             role="alert"
             className="rounded-xl border border-divider-subtle bg-state-destructive-hover px-3 py-3 text-sm wrap-anywhere text-text-destructive"
@@ -307,26 +371,36 @@ export default function TaskCenterPage() {
               />
               智能体任务
               <span className="rounded-md bg-state-base-hover px-1.5 py-0.5 system-xs-medium text-text-tertiary tabular-nums">
-                {agentScope ? agentTotal : filteredTasks.length}
+                {total}
               </span>
             </h2>
             <div className="flex min-w-0 flex-col gap-2 @lg:flex-row @lg:items-center">
-              <ScopeSelect
-                label="选择智能体"
-                value={scope}
-                onChange={(next) => {
+              <Select<string>
+                items={options}
+                value={selected?.value ?? null}
+                disabled={!options.length}
+                onValueChange={(next) => {
+                  if (next === null) return
                   setScope(next)
                   setTaskQuery('')
                   setTaskPage(1)
                 }}
               >
-                <option value="shannon">Shannon（网关任务）</option>
-                {agents.map((agent) => (
-                  <option key={agent.id} value={agent.id}>
-                    {agent.name}
-                  </option>
-                ))}
-              </ScopeSelect>
+                <SelectTrigger
+                  aria-label="选择智能体"
+                  className="h-9 min-w-0 border border-divider-regular bg-components-panel-bg @lg:w-52 @lg:shrink-0"
+                >
+                  <SelectValue className="font-medium text-text-primary" />
+                </SelectTrigger>
+                <SelectContent>
+                  {options.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                      <SelectItemText>{item.label}</SelectItemText>
+                      <SelectItemIndicator />
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
               <SearchInput
                 className="h-9 border-divider-regular bg-components-panel-bg @2xl:w-64"
                 aria-label={taskSearchLabel}
@@ -339,7 +413,58 @@ export default function TaskCenterPage() {
               />
             </div>
           </div>
-          {agentScope ? (
+          <div
+            className="flex gap-5 overflow-x-auto px-4 @3xl:px-6"
+            role="group"
+            aria-labelledby="task-center-tasks-heading"
+          >
+            {views.map((item) => (
+              <button
+                key={item.key}
+                type="button"
+                aria-pressed={view === item.key}
+                onClick={() => {
+                  if (item.key !== view) changeView(item.key)
+                }}
+                className={cn(
+                  'shrink-0 cursor-pointer border-b-2 px-0.5 pt-0.5 pb-3 system-sm-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-state-accent-solid',
+                  view === item.key
+                    ? 'border-state-accent-solid text-util-colors-blue-blue-700'
+                    : 'border-transparent text-text-tertiary hover:text-text-primary',
+                )}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+          {roster.isError && (
+            <div
+              role="alert"
+              className="flex items-center gap-2 px-4 py-3 text-sm text-text-destructive @3xl:px-6"
+            >
+              {t(($) => $['roster.loadingError'], { ns: 'agentRoster' })}
+              <Button
+                size="small"
+                onClick={() => void (isFetchNextPageError ? fetchNextPage() : roster.refetch())}
+              >
+                {t(($) => $['operation.retry'], { ns: 'common' })}
+              </Button>
+            </div>
+          )}
+          {view !== 'gateway' && !agents.length ? (
+            !roster.isError && (
+              <p
+                role="status"
+                className="border-t border-divider-subtle py-10 text-center text-sm text-text-tertiary"
+              >
+                {roster.isPending || hasNextPage
+                  ? t(($) => $.loading, { ns: 'common' })
+                  : t(($) => $['roster.empty'], { ns: 'agentRoster' })}
+              </p>
+            )
+          ) : view === 'sessions' ? (
+            <SessionTasks result={sessions} pending={roster.isPending} />
+          ) : view === 'logs' ? (
             <div className="overflow-x-auto">
               <table
                 aria-labelledby="task-center-tasks-heading"
@@ -389,7 +514,9 @@ export default function TaskCenterPage() {
                     <tr className="@max-3xl:block">
                       <td className="px-4 py-10 text-center text-sm @max-3xl:block" colSpan={6}>
                         <div className="flex flex-col items-center gap-2">
-                          <span className="text-text-destructive">会话任务加载失败</span>
+                          <span className="text-text-destructive">
+                            {t(($) => $['roster.loadingError'], { ns: 'agentRoster' })}
+                          </span>
                           <Button
                             variant="secondary"
                             size="small"
@@ -411,7 +538,10 @@ export default function TaskCenterPage() {
                     </tr>
                   ) : (
                     agentRows.map((row) => (
-                      <tr key={row.conversation_id} className={RECORD_ROW_CLASS}>
+                      <tr
+                        key={`${row.source?.id ?? ''}:${row.conversation_id}`}
+                        className={RECORD_ROW_CLASS}
+                      >
                         <td className="min-w-0">
                           <div className="font-medium wrap-anywhere text-text-primary">
                             {row.title || '未命名会话'}
@@ -446,7 +576,7 @@ export default function TaskCenterPage() {
                         <td className="text-end">
                           <a
                             className="text-util-colors-blue-blue-700 underline-offset-2 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-state-accent-solid"
-                            href={`/agents/${selectedAgent?.id ?? ''}/logs`}
+                            href={`/agents/${agentScope}/logs`}
                           >
                             查看
                           </a>
@@ -458,18 +588,40 @@ export default function TaskCenterPage() {
               </table>
             </div>
           ) : (
-            <TaskTable
-              tasks={pagedTasks}
-              loading={loading && tasks.length === 0}
-              labels={taskLabels}
-            />
+            <>
+              {sessions.failed.length > 0 && (
+                <div
+                  role="alert"
+                  className="flex items-center gap-2 px-4 py-3 text-sm text-text-destructive @3xl:px-6"
+                >
+                  {sessions.failed.join('、')} ·{' '}
+                  {t(($) => $['agentDetail.logs.loadFailed'], { ns: 'agentV2' })}
+                  <Button size="small" onClick={sessions.retry}>
+                    {t(($) => $['operation.retry'], { ns: 'common' })}
+                  </Button>
+                </div>
+              )}
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-1 border-t border-divider-subtle px-4 py-2.5 system-xs-regular text-text-tertiary tabular-nums @3xl:px-6">
+                {options.map(({ value, label }) => {
+                  if (!value || (activeScope && value !== activeScope)) return null
+                  const count =
+                    (sessions.totals.get(value) ?? 0) +
+                    (value === shannonId ? filteredTasks.length : 0)
+                  return (
+                    <span key={value}>
+                      {label} · {count}
+                    </span>
+                  )
+                })}
+              </div>
+              <TaskTable
+                tasks={pagedTasks}
+                loading={!pagedTasks.length && (loading || sessions.pending || roster.isPending)}
+                labels={taskLabels}
+              />
+            </>
           )}
-          <Pager
-            page={taskPage}
-            total={agentScope ? agentTotal : filteredTasks.length}
-            pageSize={TASK_PAGE_SIZE}
-            onChange={setTaskPage}
-          />
+          <Pager page={taskPage} total={total} pageSize={TASK_PAGE_SIZE} onChange={setTaskPage} />
         </section>
 
         <section

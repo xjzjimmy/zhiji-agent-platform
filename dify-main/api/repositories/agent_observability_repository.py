@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 from collections.abc import Generator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -12,6 +13,7 @@ from enum import Enum
 from typing import Any
 
 import sqlalchemy as sa
+from pydantic import TypeAdapter, ValidationError
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session, aliased, sessionmaker
 
@@ -19,14 +21,18 @@ from configs import dify_config
 from core.app.entities.app_invoke_entities import InvokeFrom
 from core.app.public_runtime import published_app_filter
 from core.workflow.node_execution_process_data import WORKFLOW_AGENT_BINDING_ID_KEY
+from extensions.ext_storage import storage
 from graphon.enums import WorkflowNodeExecutionStatus
-from libs.datetime_utils import parse_time_range
+from graphon.file import helpers as file_helpers
+from libs.datetime_utils import naive_utc_now, parse_time_range
 from libs.helper import convert_datetime_to_date, escape_like_pattern, to_timestamp
 from machinery.context import RequestContext
 from models.account import Account
-from models.agent import WorkflowAgentNodeBinding
+from models.agent import AgentTaskRun, WorkflowAgentNodeBinding
 from models.enums import ConversationFromSource, CreatorUserRole, FeedbackFromSource, FeedbackRating, MessageStatus
-from models.model import App, Conversation, Message, MessageFeedback
+from models.model import App, Conversation, Message, MessageAgentThought, MessageFeedback, UploadFile
+from models.tools import MCPToolProvider
+from models.types import StringUUID
 from models.workflow import (
     Workflow,
     WorkflowNodeExecutionModel,
@@ -44,7 +50,41 @@ from services.agent.observability_contracts import (
     AgentSessionIdentity,
     AgentSessionSource,
     AgentStatisticsQuery,
+    AgentTaskStatus,
+    AgentTaskUpdate,
 )
+from services.agent.task_reports import MAX_REPORT_SIZE, REPORT_MARKER, VerifiedTaskReport, parse_task_report
+
+_receipts = TypeAdapter(list[VerifiedTaskReport])
+_logger = logging.getLogger(__name__)
+
+
+def _load_receipts(workspace: str, agent_id: str) -> list[VerifiedTaskReport]:
+    """Read one operations snapshot for grouping and attachment. Missing or invalid data preserves run rows."""
+    key = f"gateway-task-receipts/{workspace}/{agent_id}.json"
+    try:
+        if storage.exists(key):
+            return _receipts.validate_json(storage.load_once(key))
+    except (OSError, ValidationError, RuntimeError):
+        _logger.warning("Could not load the Agent task receipts")
+    return []
+
+
+def _attach_receipts(
+    receipts: Sequence[VerifiedTaskReport], rows: list[dict[str, Any]]
+) -> dict[str, list[dict[str, Any]]]:
+    """Merge the admitted page's reports in place. Only successful operations receipts may request an upload."""
+    by_id = {row["conversation_id"]: row["gateway"]["reports"] for row in rows if not row.get("task")}
+    pending: dict[str, list[dict[str, Any]]] = {}
+    for receipt in sorted(receipts, key=lambda item: item.reported_at):
+        reports = by_id.get(receipt.conversation_id)
+        if reports is not None:
+            reports[:] = [item for item in reports if item["task_id"] != receipt.task_id]
+            report = {**receipt.model_dump(exclude={"conversation_id", "artifact_file_id"}), "origin": "verified"}
+            reports.insert(0, report)
+            if receipt.status == "succeeded" and receipt.artifact_file_id is not None:
+                pending.setdefault(str(receipt.artifact_file_id), []).append(report)
+    return pending
 
 
 @dataclass(frozen=True)
@@ -208,8 +248,149 @@ class AgentObservabilityQueries:
         )
         return and_(Conversation.app_id == app.id, Conversation.is_deleted.is_(False), or_(own, published_link))
 
-    def list_sessions(self, *, app: App, account_id: str, filters: AgentSessionFilters) -> dict[str, Any]:
-        """Page visible sessions after applying source, initiating identity, and literal keyword filters."""
+    @staticmethod
+    def _task_scope(app: App) -> sa.ColumnElement[bool]:
+        """Match the message's own run within the already authorized App and workspace."""
+        return and_(
+            AgentTaskRun.tenant_id == app.tenant_id,
+            AgentTaskRun.app_id == app.id,
+            AgentTaskRun.message_id == Message.id,
+        )
+
+    @staticmethod
+    def _task_summary(task: AgentTaskRun) -> dict[str, Any]:
+        """Serialize progress only. Load the final result on an authorized detail read."""
+        return {
+            "task_id": task.id,
+            "status": task.status,
+            "calls": task.calls,
+            "returned": task.returned,
+            "started_at": to_timestamp(task.created_at),
+            "updated_at": to_timestamp(task.updated_at),
+        }
+
+    def _receipted_run_ids(
+        self, app: App, account_id: str, receipts: Sequence[VerifiedTaskReport]
+    ) -> list[str]:
+        """Return terminal runs whose valid reply and receipt agree within a visible conversation.
+
+        The caller supplies one Agent's validated manifest. Unrelated runs, live progress and malformed
+        markers stay in the normal run list. The query reads only bounded tails and never changes history.
+        """
+        keys = {(item.conversation_id, item.task_id) for item in receipts}
+        if not keys:
+            return []
+        start = func.length(Message.answer) - MAX_REPORT_SIZE
+        suffix = func.substr(Message.answer, sa.case((start > 1, start), else_=1))
+        reports = (
+            select(AgentTaskRun.id, Message.conversation_id, suffix.label("suffix"))
+            .select_from(Message)
+            .join(Conversation, Conversation.id == Message.conversation_id)
+            .join(AgentTaskRun, self._task_scope(app))
+            .where(
+                self._visible_sessions(app, account_id),
+                Message.app_id == app.id,
+                sa.cast(Message.conversation_id, sa.String(64)).in_({cid for cid, _ in keys}),
+                AgentTaskRun.status != AgentTaskStatus.RUNNING,
+                Message.answer.contains(REPORT_MARKER),
+            )
+        )
+        return [
+            run_id
+            for run_id, conversation_id, tail in self._session.execute(reports)
+            if (report := parse_task_report(tail)) is not None and (conversation_id, report.task_id) in keys
+        ]
+
+    @classmethod
+    def _gateway_calls(cls, app: App, receipted_runs: Sequence[str]) -> sa.Subquery:
+        """Project matched runs into the report row before pagination, counting each message only once.
+
+        Only runs admitted by _receipted_run_ids lose their individual gateway row. Other run IDs still
+        join to their own detail records. The ordinary session list and stored runs are untouched.
+        """
+        prefix = MCPToolProvider.server_identifier + "__"
+        registered = (
+            select(MCPToolProvider.id)
+            .where(
+                MCPToolProvider.tenant_id == app.tenant_id,
+                MCPToolProvider.server_identifier != "",
+                func.substr(MessageAgentThought.tool, 1, func.length(prefix)) == prefix,
+                func.length(MessageAgentThought.tool) > func.length(prefix),
+            )
+            .exists()
+        )
+        legacy = (
+            select(
+                Message.conversation_id.label("conversation_id"),
+                func.count(MessageAgentThought.id).label("calls"),
+                func.count(sa.distinct(Message.id)).label("turns"),
+                func.max(MessageAgentThought.created_at).label("last_call_at"),
+                sa.cast(sa.null(), StringUUID).label("task_id"),
+            )
+            .join(MessageAgentThought, MessageAgentThought.message_id == Message.id)
+            .where(Message.app_id == app.id, registered, ~select(AgentTaskRun.id).where(cls._task_scope(app)).exists())
+            .group_by(Message.conversation_id)
+        )
+        runs = (
+            select(Message.conversation_id, AgentTaskRun.calls, sa.literal(1), AgentTaskRun.updated_at, AgentTaskRun.id)
+            .select_from(Message)
+            .join(AgentTaskRun, cls._task_scope(app))
+            .where(Message.app_id == app.id)
+        )
+        activity = legacy.union_all(runs).subquery()
+        if not receipted_runs:
+            return activity
+        # A null run ID selects the existing conversation report UI, including verified downloads.
+        row_id = sa.case((activity.c.task_id.in_(receipted_runs), sa.null()), else_=activity.c.task_id)
+        return (
+            select(
+                activity.c.conversation_id,
+                func.sum(activity.c.calls).label("calls"),
+                func.sum(activity.c.turns).label("turns"),
+                func.max(activity.c.last_call_at).label("last_call_at"),
+                row_id.label("task_id"),
+            )
+            .group_by(activity.c.conversation_id, row_id)
+            .subquery()
+        )
+
+    def _attach_reports(self, app: App, rows: list[dict[str, Any]]) -> None:
+        """Read only marked reply suffixes on this visible page. Keep the latest report per session and ID."""
+        if not rows:
+            return
+        by_id = {row["conversation_id"]: row["gateway"]["reports"] for row in rows if not row.get("task")}
+        if not by_id:
+            return
+        seen: set[tuple[str, str]] = set()
+        start = func.length(Message.answer) - MAX_REPORT_SIZE
+        suffix = func.substr(Message.answer, sa.case((start > 1, start), else_=1))
+        stmt = (
+            select(Message.conversation_id, Message.updated_at, suffix.label("suffix"))
+            .where(
+                Message.app_id == app.id,
+                Message.conversation_id.in_(by_id.keys()),
+                ~select(AgentTaskRun.id).where(self._task_scope(app)).exists(),
+                Message.answer.contains(REPORT_MARKER),
+            )
+            .order_by(Message.updated_at.desc(), Message.id.desc())
+        )
+        for row in self._session.execute(stmt):
+            report = parse_task_report(row.suffix)
+            if report and (row.conversation_id, report.task_id) not in seen:
+                seen.add((row.conversation_id, report.task_id))
+                by_id[row.conversation_id].append(
+                    {**report.model_dump(), "origin": "agent", "reported_at": to_timestamp(row.updated_at)}
+                )
+
+    def list_sessions(
+        self,
+        *,
+        app: App,
+        account_id: str,
+        filters: AgentSessionFilters,
+        receipts: Sequence[VerifiedTaskReport] = (),
+    ) -> dict[str, Any]:
+        """Page visible sessions, or gateway activity grouped against the supplied operations snapshot."""
         is_workbench = Conversation.invoke_from == InvokeFrom.EXPLORE
         identity = sa.case(
             (is_workbench, AgentSessionIdentity.SELF.value),
@@ -225,6 +406,29 @@ class AgentObservabilityQueries:
             is_workbench.label("is_workbench"),
             identity.label("identity"),
         ).where(self._visible_sessions(app, account_id))
+        order = Conversation.updated_at.desc()
+        if filters.gateway_only:
+            activity = self._gateway_calls(app, self._receipted_run_ids(app, account_id, receipts))
+            stmt = stmt.join(activity, activity.c.conversation_id == Conversation.id).add_columns(
+                activity.c.calls, activity.c.turns, activity.c.last_call_at
+            )
+            order = activity.c.last_call_at.desc()
+            task_id = activity.c.task_id
+        else:
+            task_id = (
+                select(AgentTaskRun.id)
+                .select_from(Message)
+                .join(AgentTaskRun, self._task_scope(app))
+                .where(Message.app_id == app.id, Message.conversation_id == Conversation.id)
+                .order_by(AgentTaskRun.created_at.desc(), AgentTaskRun.id.desc())
+                .limit(1)
+                .correlate(Conversation)
+                .scalar_subquery()
+            )
+        stmt = stmt.outerjoin(
+            AgentTaskRun,
+            and_(AgentTaskRun.id == task_id, AgentTaskRun.tenant_id == app.tenant_id, AgentTaskRun.app_id == app.id),
+        ).add_columns(AgentTaskRun)
         if filters.identity is not None:
             stmt = stmt.where(identity == filters.identity.value)
         if filters.source is not None:
@@ -240,15 +444,22 @@ class AgentObservabilityQueries:
                 )
                 .exists()
             )
-            stmt = stmt.where(or_(Conversation.name.ilike(pattern, escape="\\"), matching_message))
+            stmt = stmt.where(
+                or_(
+                    Conversation.name.ilike(pattern, escape="\\"),
+                    matching_message,
+                    sa.cast(AgentTaskRun.id, sa.String(36)).ilike(pattern, escape="\\"),
+                )
+            )
 
         total = self._session.scalar(select(func.count()).select_from(stmt.subquery())) or 0
         rows = self._session.execute(
-            stmt.order_by(Conversation.updated_at.desc(), Conversation.id.desc())
+            stmt.options(sa.orm.defer(AgentTaskRun.result))
+            .order_by(order, Conversation.id.desc(), AgentTaskRun.id.desc())
             .offset((filters.page - 1) * filters.limit)
             .limit(filters.limit)
         )
-        data = [
+        data: list[dict[str, Any]] = [
             {
                 "conversation_id": row.id,
                 "title": row.name,
@@ -257,9 +468,24 @@ class AgentObservabilityQueries:
                 "source": AgentSessionSource.WORKBENCH if row.is_workbench else AgentSessionSource.WEBAPP,
                 "identity": row.identity,
                 "can_resume": row.is_workbench,
+                **({"task": self._task_summary(row.AgentTaskRun)} if row.AgentTaskRun else {}),
+                **(
+                    {
+                        "gateway": {
+                            "calls": row.calls,
+                            "turns": row.turns,
+                            "last_call_at": to_timestamp(row.last_call_at),
+                            "reports": [],
+                        }
+                    }
+                    if filters.gateway_only
+                    else {}
+                ),
             }
             for row in rows
         ]
+        if filters.gateway_only:
+            self._attach_reports(app, data)
         return {
             "data": data,
             "page": filters.page,
@@ -276,6 +502,7 @@ class AgentObservabilityQueries:
         conversation_id: str,
         page: int,
         limit: int,
+        task_id: str | None = None,
     ) -> dict[str, Any]:
         """Return a chronological page without exposing an out-of-scope conversation by its ID."""
         visible = select(Conversation.id).where(
@@ -283,16 +510,26 @@ class AgentObservabilityQueries:
         )
         if self._session.scalar(visible) is None:
             raise AgentObservabilityNotFoundError
-        scope = and_(Message.app_id == app.id, Message.conversation_id.in_(visible))
-        total = self._session.scalar(select(func.count()).select_from(Message).where(scope)) or 0
-        messages = self._session.scalars(
-            select(Message)
-            .where(scope)
-            .order_by(Message.created_at, Message.id)
-            .offset((page - 1) * limit)
-            .limit(limit)
+        stmt = (
+            select(Message, AgentTaskRun)
+            .outerjoin(AgentTaskRun, self._task_scope(app))
+            .where(Message.app_id == app.id, Message.conversation_id.in_(visible))
         )
-        data = [self.serialize_log_message(message) | {"feedback_enabled": False} for message in messages]
+        if task_id is not None:
+            stmt = stmt.where(AgentTaskRun.id == task_id)
+        total = self._session.scalar(stmt.with_only_columns(func.count(), maintain_column_froms=True)) or 0
+        messages = self._session.execute(
+            stmt.order_by(Message.created_at, Message.id).offset((page - 1) * limit).limit(limit)
+        )
+        data = []
+        for message, task in messages:
+            item = self.serialize_log_message(message) | {"feedback_enabled": False}
+            if task is not None:
+                item["task"] = self._task_summary(task)
+                item["answer"] = (task.result or "") if task.status == AgentTaskStatus.SUCCEEDED else ""
+                item["error"] = task.result if task.status == AgentTaskStatus.FAILED else None
+                item["status"] = "success" if task.status == AgentTaskStatus.SUCCEEDED else task.status
+            data.append(item)
         return {"data": data, "page": page, "limit": limit, "total": total, "has_more": page * limit < total}
 
     def list_logs(self, *, app: App, agent_id: str, params: AgentLogQueryParams) -> dict[str, Any]:
@@ -1431,6 +1668,55 @@ class SQLAlchemyAgentObservabilityRepository:
     def __init__(self, *, session_factory: sessionmaker[Session]) -> None:
         self._session_factory = session_factory
 
+    def record_task(self, update: AgentTaskUpdate) -> None:
+        """Lock the owned message for one short upsert. Ignore stale replays and mismatched identities."""
+        with self._session_factory.begin() as session:
+            owner = session.scalar(
+                select(Message.id)
+                .join(App, App.id == Message.app_id)
+                .where(
+                    App.tenant_id == update.tenant_id,
+                    Message.app_id == update.app_id,
+                    Message.id == update.message_id,
+                    Message.invoke_from.in_((InvokeFrom.EXPLORE, InvokeFrom.WEB_APP)),
+                )
+                .with_for_update(of=Message)
+            )
+            if owner is None:
+                return
+            task = session.scalar(
+                select(AgentTaskRun).where(
+                    AgentTaskRun.tenant_id == update.tenant_id,
+                    AgentTaskRun.app_id == update.app_id,
+                    AgentTaskRun.message_id == owner,
+                )
+            )
+            if task is None:
+                task = AgentTaskRun(
+                    id=update.run_id,
+                    tenant_id=update.tenant_id,
+                    app_id=update.app_id,
+                    message_id=owner,
+                    created_at=update.started_at,
+                    status=AgentTaskStatus.RUNNING,
+                )
+                session.add(task)
+            elif (
+                task.id != update.run_id
+                or task.status != AgentTaskStatus.RUNNING
+                or (
+                    update.status == AgentTaskStatus.RUNNING
+                    and update.calls <= task.calls
+                    and update.returned <= task.returned
+                )
+            ):
+                return
+            task.status = update.status
+            task.calls = max(task.calls, update.calls)
+            task.returned = max(task.returned, update.returned)
+            task.result = update.result
+            task.updated_at = naive_utc_now()
+
     @contextmanager
     def _runtime(self, context: RequestContext, agent_id: str) -> Generator[tuple[Session, App]]:
         """Resolve the tenant's runtime App and close the session after its query."""
@@ -1471,19 +1757,49 @@ class SQLAlchemyAgentObservabilityRepository:
                 raise AgentObservabilityNotFoundError
             yield session, app
 
+    def _attach_artifacts(self, workspace: str, pending: dict[str, list[dict[str, Any]]]) -> None:
+        """Sign existing workspace uploads for visible verified reports. Unavailable files leave the reports intact."""
+        if not pending:
+            return
+        with self._session_factory() as session:
+            files = session.execute(
+                select(UploadFile.id, UploadFile.key, UploadFile.name, UploadFile.size).where(
+                    UploadFile.tenant_id == workspace, UploadFile.id.in_(pending.keys())
+                )
+            ).all()
+        for file in files:
+            try:
+                if storage.exists(file.key):
+                    url = file_helpers.get_signed_file_url(file.id, as_attachment=True)
+                    for report in pending[file.id]:
+                        report["artifact"] = {"name": file.name, "size": file.size, "download_url": url}
+            except (OSError, RuntimeError, ValueError):
+                _logger.warning("Could not resolve Agent task artifact %s", file.id)
+
     def list_sessions(self, context: RequestContext, agent_id: str, filters: AgentSessionFilters) -> dict[str, object]:
-        """List sessions solely within the admitted workspace and Agent."""
+        """Group and attach the same receipt snapshot. Resolve uploads only on the admitted gateway page."""
+        receipts = _load_receipts(context.active_workspace_id, agent_id) if filters.gateway_only else []
         with self._session_runtime(context, agent_id) as (session, app):
             result = AgentObservabilityQueries(session).list_sessions(
-                app=app, account_id=context.account_id, filters=filters
+                app=app, account_id=context.account_id, filters=filters, receipts=receipts
             )
             result["can_start"] = (
                 session.scalar(select(App.id).where(App.id == app.id, published_app_filter())) is not None
             )
-            return result
+        if filters.gateway_only:
+            pending = _attach_receipts(receipts, result["data"])
+            self._attach_artifacts(context.active_workspace_id, pending)
+        return result
 
     def list_session_messages(
-        self, context: RequestContext, agent_id: str, conversation_id: str, *, page: int, limit: int
+        self,
+        context: RequestContext,
+        agent_id: str,
+        conversation_id: str,
+        *,
+        page: int,
+        limit: int,
+        task_id: str | None = None,
     ) -> dict[str, object]:
         """Recheck workspace, Agent, and conversation visibility for each page of history."""
         with self._session_runtime(context, agent_id) as (session, app):
@@ -1493,6 +1809,7 @@ class SQLAlchemyAgentObservabilityRepository:
                 conversation_id=conversation_id,
                 page=page,
                 limit=limit,
+                task_id=task_id,
             )
 
     def list_logs(self, context: RequestContext, agent_id: str, query: AgentLogQuery) -> dict[str, object]:

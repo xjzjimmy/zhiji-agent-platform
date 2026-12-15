@@ -192,15 +192,22 @@ class AgentAppPublishedReferenceResponse(BaseModel):
     app_icon_background: str | None = None
 
 
-class AgentSessionMessagesQuery(BaseModel):
+class AgentSessionPageQuery(BaseModel):
     page: int = Field(default=1, ge=1)
     limit: int = Field(default=25, ge=1, le=100)
 
 
-class AgentSessionListQuery(AgentSessionMessagesQuery):
+class AgentSessionMessagesQuery(AgentSessionPageQuery):
+    task_id: UUID | None = Field(default=None, description="Read only the selected run in this visible session")
+
+
+class AgentSessionListQuery(AgentSessionPageQuery):
     source: AgentSessionSource | None = None
     identity: AgentSessionIdentity | None = None
     keyword: str | None = Field(default=None, max_length=255)
+    gateway_only: bool = Field(
+        default=False, description="Registered runs and grouped MCP activity, newest update first"
+    )
 
 
 class AgentLogsQuery(BaseModel):
@@ -928,13 +935,14 @@ class AgentSessionsApi(Resource):
     )
     @model_validate(AgentSessionListQuery)
     def get(self, req_data: AgentSessionListQuery, context: RequestContext, agent_id: UUID) -> dict[str, object]:
-        """List visible workbench and WebApp conversations for the admitted Agent."""
+        """List authorized sessions or gateway tasks without starting an Agent."""
         filters = AgentSessionFilters(
             page=req_data.page,
             limit=req_data.limit,
             source=req_data.source,
             identity=req_data.identity,
             keyword=req_data.keyword,
+            gateway_only=req_data.gateway_only,
         )
         try:
             result = application_services().agent_observability.list_sessions(context, str(agent_id), filters)
@@ -959,7 +967,12 @@ class AgentSessionMessagesApi(Resource):
         """Read messages without changing the session or marking it as read."""
         try:
             result = application_services().agent_observability.list_session_messages(
-                context, str(agent_id), str(conversation_id), page=req_data.page, limit=req_data.limit
+                context,
+                str(agent_id),
+                str(conversation_id),
+                page=req_data.page,
+                limit=req_data.limit,
+                task_id=str(req_data.task_id) if req_data.task_id else None,
             )
         except AgentObservabilityNotFoundError as exc:
             raise AgentNotFoundError from exc

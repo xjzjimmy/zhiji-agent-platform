@@ -67,11 +67,14 @@ from graphon.model_runtime.errors.invoke import (
     InvokeRateLimitError,
     InvokeServerUnavailableError,
 )
+from libs.datetime_utils import naive_utc_now
 from models.agent import AgentConfigVersionKind
 from models.agent_config_entities import AgentSoulConfig
 from models.enums import CreatorUserRole
 from models.model import Message, MessageAgentThought
 from services.agent.knowledge_citations import knowledge_sources_from_tool_part
+from services.agent.observability_contracts import AgentObservability, AgentTaskStatus, AgentTaskUpdate
+from services.agent.task_reports import AgentTaskRecorder
 
 logger = logging.getLogger(__name__)
 
@@ -662,6 +665,7 @@ class AgentAppRunner:
         image_detail_config: ImagePromptMessageContent.DETAIL | None = None,
         session_scope_snapshot_id: str | None | _DefaultSessionScopeSnapshotId = _DEFAULT_SESSION_SCOPE_SNAPSHOT_ID,
         build_draft_id: str | None = None,
+        task_store: AgentObservability | None = None,
     ) -> None:
         scope = self._build_session_scope(
             dify_context=dify_context,
@@ -692,16 +696,33 @@ class AgentAppRunner:
         )
 
         create_response = self._agent_backend_client.create_run(runtime.request)
-        terminal, process_recorder = self._consume_stream(
-            create_response.run_id,
-            dify_context=dify_context,
-            message_id=message_id,
-            queue_manager=queue_manager,
-            model_name=model_name,
-            query=query,
-            session_scope=scope,
-            binding_id=runtime.binding_id,
-        )
+        task = None
+        if task_store is not None:
+            task = AgentTaskRecorder(
+                task_store,
+                AgentTaskUpdate(
+                    tenant_id=dify_context.tenant_id,
+                    app_id=dify_context.app_id,
+                    run_id=create_response.run_id,
+                    message_id=message_id,
+                    started_at=naive_utc_now(),
+                ),
+            )
+        try:
+            terminal, process_recorder = self._consume_stream(
+                create_response.run_id,
+                dify_context=dify_context,
+                message_id=message_id,
+                queue_manager=queue_manager,
+                model_name=model_name,
+                query=query,
+                session_scope=scope,
+                binding_id=runtime.binding_id,
+                task=task,
+            )
+        finally:
+            if task is not None:
+                task.finish(AgentTaskStatus.INTERRUPTED)
 
         terminal_usage = None
         if isinstance(
@@ -854,6 +875,7 @@ class AgentAppRunner:
         query: str | None,
         session_scope: AgentAppSessionScope,
         binding_id: str,
+        task: AgentTaskRecorder | None,
     ):
         """Consume backend events while preserving raw recorder granularity."""
         terminal = None
@@ -907,6 +929,8 @@ class AgentAppRunner:
                         # A terminal frame may already have arrived when stop
                         # becomes visible. Keep the observed runtime result.
                         terminal = internal_event
+                        if task is not None:
+                            self._record_task_outcome(task, terminal)
                         break
                 if terminal is not None:
                     break
@@ -914,6 +938,7 @@ class AgentAppRunner:
                     flush_pending_agent_message_text()
                     self._cancel_run(
                         run_id,
+                        task=task,
                         after=last_event_id,
                         session_scope=session_scope,
                         binding_id=binding_id,
@@ -927,6 +952,7 @@ class AgentAppRunner:
                         flush_pending_agent_message_text()
                         self._cancel_run(
                             run_id,
+                            task=task,
                             after=last_event_id,
                             session_scope=session_scope,
                             binding_id=binding_id,
@@ -947,6 +973,8 @@ class AgentAppRunner:
                             continue
 
                         if isinstance(internal_event, AgentBackendStreamInternalEvent):
+                            if task is not None:
+                                task.observe(internal_event.event_kind)
                             flush_pending_agent_message_text()
                             try:
                                 process_recorder.handle_stream_event(internal_event)
@@ -967,6 +995,7 @@ class AgentAppRunner:
             flush_pending_agent_message_text()
             self._cancel_run(
                 run_id,
+                task=task,
                 after=last_event_id,
                 session_scope=session_scope,
                 binding_id=binding_id,
@@ -1001,6 +1030,7 @@ class AgentAppRunner:
             else:
                 self._cancel_run(
                     run_id,
+                    task=task,
                     after=last_event_id,
                     session_scope=session_scope,
                     binding_id=binding_id,
@@ -1010,6 +1040,21 @@ class AgentAppRunner:
                 )
             raise GenerateTaskStoppedError()
         return terminal, process_recorder
+
+    def _record_task_outcome(
+        self,
+        task: AgentTaskRecorder,
+        event: AgentBackendRunSucceededInternalEvent
+        | AgentBackendRunFailedInternalEvent
+        | AgentBackendRunCancelledInternalEvent,
+    ) -> None:
+        """Use the backend outcome even when a stop request races with completion."""
+        if isinstance(event, AgentBackendRunSucceededInternalEvent):
+            task.finish(AgentTaskStatus.SUCCEEDED, self._terminal_output_to_answer(event.output))
+        elif isinstance(event, AgentBackendRunFailedInternalEvent):
+            task.finish(AgentTaskStatus.FAILED, event.error)
+        else:
+            task.finish(AgentTaskStatus.CANCELED)
 
     def _cancel_run(
         self,
@@ -1021,10 +1066,18 @@ class AgentAppRunner:
         message_id: str,
         dify_context: DifyRunContext,
         queue_manager: AppQueueManager,
+        task: AgentTaskRecorder | None,
     ) -> None:
         try:
             public_event = self._agent_backend_client.cancel_run_and_wait(run_id, after=after)
             for internal_event in self._event_adapter.adapt(public_event):
+                if task is not None and isinstance(
+                    internal_event,
+                    AgentBackendRunSucceededInternalEvent
+                    | AgentBackendRunFailedInternalEvent
+                    | AgentBackendRunCancelledInternalEvent,
+                ):
+                    self._record_task_outcome(task, internal_event)
                 if isinstance(internal_event, AgentBackendRunCancelledInternalEvent):
                     self._finish_stopped_terminal(
                         internal_event,

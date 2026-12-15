@@ -1,11 +1,16 @@
 import type { StatusDotStatus } from '@langgenius/dify-ui/status-dot'
+import type { Session } from './use-session-tasks'
 import { cn } from '@langgenius/dify-ui/cn'
-import { StatusDot } from '@langgenius/dify-ui/status-dot'
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { SkeletonRectangle } from '@/app/components/base/skeleton'
 import useTimestamp from '@/hooks/use-timestamp'
 import { formatFileSize } from '@/utils/format'
+import { ReportArtifact } from './report-artifact'
+import { RunTaskRow } from './run-task-row'
+import { StatusBadge } from './task-status'
+
+export const SHANNON_NAME = 'Shannon'
 
 export type ShannonTaskRow = {
   task_id: string
@@ -18,33 +23,19 @@ export type ShannonTaskRow = {
   artifacts?: Array<{ name: string; type: string; size: number; mtimeMs?: number }>
 }
 
-const STATUS_STYLES = {
-  success: 'bg-state-success-hover text-util-colors-green-green-700',
-  error: 'bg-state-destructive-hover text-util-colors-red-red-700',
-  normal: 'bg-state-accent-hover text-util-colors-blue-blue-700',
-  warning: 'bg-state-warning-hover text-util-colors-orange-orange-700',
-  disabled: 'bg-state-base-active text-text-secondary',
-}
-
-export function StatusBadge({ tone, label }: { tone: StatusDotStatus; label: string }) {
-  return (
-    <span
-      className={cn(
-        'inline-flex max-w-full items-center gap-1.5 rounded-full px-2.5 py-1 system-xs-medium',
-        STATUS_STYLES[tone],
-      )}
-    >
-      <StatusDot status={tone} size="small" className="rounded-full" />
-      <span className="min-w-0 wrap-anywhere">{label}</span>
-    </span>
-  )
-}
+type Activity = NonNullable<Session['gateway']>
+type Report = Activity['reports'][number]
+export type GatewayRow = { key: string; timestamp: number } & (
+  | { kind: 'native'; task: ShannonTaskRow }
+  | { kind: 'activity'; session: Session; activity: Activity }
+)
 
 const TASK_TONES: Record<string, StatusDotStatus> = {
   succeeded: 'success',
   failed: 'error',
   running: 'normal',
   queued: 'warning',
+  paused: 'warning',
   canceled: 'disabled',
 }
 
@@ -110,19 +101,71 @@ function ArtifactList({ task }: { task: ShannonTaskRow }) {
   )
 }
 
+function taskProgress(task: ShannonTaskRow | Report) {
+  if ('reported_at' in task) {
+    if (task.completed == null || !task.total) return null
+    return Math.min(100, Math.max(0, Math.floor((100 * task.completed) / task.total)))
+  }
+  return task.progress == null ? null : Math.min(100, Math.max(0, task.progress))
+}
+
+function TaskProgress({ task }: { task?: ShannonTaskRow | Report }) {
+  const { t } = useTranslation(['agentRoster'])
+  const percent = task ? taskProgress(task) : null
+  return (
+    <div className="min-w-0 system-xs-regular">
+      <div className="flex items-center gap-2">
+        <span className="grow truncate text-text-tertiary">
+          {task?.phase || (percent == null ? t(($) => $['taskCenter.unknownProgress']) : '—')}
+          {task && 'reported_at' in task && percent != null && ` ${task.completed}/${task.total}`}
+        </span>
+        {percent != null && <span className="font-medium tabular-nums">{percent}%</span>}
+      </div>
+      {task && percent != null && (
+        <div
+          role="progressbar"
+          aria-label={task.task_id}
+          aria-valuenow={percent}
+          className="mt-1.5 h-1 overflow-hidden rounded-full bg-util-colors-gray-gray-200"
+        >
+          <div
+            className={cn(
+              'h-full rounded-full',
+              PROGRESS_COLORS[TASK_TONES[task.status] ?? 'disabled'],
+            )}
+            style={{ width: `${percent}%` }}
+          />
+        </div>
+      )}
+    </div>
+  )
+}
+
 type TaskPanel = 'details' | 'files'
 
-function TaskRow({ task, label }: { task: ShannonTaskRow; label: string }) {
-  const { t } = useTranslation(['skill'])
+function TaskRow({ row, labels }: { row: GatewayRow; labels: Record<string, string> }) {
+  const { t } = useTranslation(['agentRoster', 'skill'])
   const { formatTime } = useTimestamp()
   const [panel, setPanel] = useState<TaskPanel | null>(null)
   const panelId = useId()
   const taskId = useId()
   const countId = useId()
-  const count = task.artifacts?.length ?? 0
+  const native = row.kind === 'native' ? row.task : undefined
+  const activity = row.kind === 'activity' ? row.activity : undefined
+  const latest = activity?.reports[0]
+  const task = native ?? latest
+  const title = row.kind === 'activity' ? row.session.title || row.session.conversation_id : ''
+  const agentName = row.kind === 'activity' ? row.session.agent.name : SHANNON_NAME
+  const target = native ? native.target || '—' : latest ? title : t(($) => $['taskCenter.grouped'])
+  const count = native?.artifacts?.length ?? 0
+  const action = activity ? 'details' : 'files'
   const expanded = panel === 'files' && !count ? null : panel
-  const tone = TASK_TONES[task.status] ?? 'disabled'
-  const progress = Math.min(100, Math.max(0, task.progress ?? 0))
+  const tone = task ? (TASK_TONES[task.status] ?? 'disabled') : 'disabled'
+  const label = task ? (labels[task.status] ?? task.status) : t(($) => $['taskCenter.toolCalls'])
+  const originLabel = (report: Report) =>
+    report.origin === 'verified'
+      ? t(($) => $['taskCenter.verified'])
+      : t(($) => $['taskCenter.agentReport'])
   const disclosure = (name: TaskPanel) => ({
     'aria-expanded': expanded === name,
     'aria-controls': expanded === name ? panelId : undefined,
@@ -153,93 +196,127 @@ function TaskRow({ task, label }: { task: ShannonTaskRow; label: string }) {
             <span className="min-w-0">
               <span
                 id={taskId}
-                className="block truncate font-mono font-medium text-text-primary group-hover/task:text-util-colors-blue-blue-700"
+                className="block truncate font-medium text-text-primary group-hover/task:text-util-colors-blue-blue-700"
               >
-                {task.task_id}
+                {task?.task_id ?? title}
               </span>
-              {task.createdAt != null && (
+              {(!native || native.createdAt != null) && (
                 <span className="mt-1 block system-xs-regular whitespace-nowrap text-text-tertiary tabular-nums">
-                  {formatTime(task.createdAt / 1000, 'YYYY-MM-DD HH:mm')}
+                  {formatTime(row.timestamp / 1000, 'YYYY-MM-DD HH:mm')}
                 </span>
               )}
             </span>
           </button>
         </td>
         <td className="min-w-0 @max-3xl:col-span-2 @max-3xl:row-start-2 @3xl:px-3">
-          <div className="truncate">{task.target || '—'}</div>
+          <div className="system-sm-medium wrap-anywhere text-text-primary">{agentName}</div>
+          {native?.target || latest ? (
+            <button
+              type="button"
+              {...disclosure('details')}
+              className="mt-1 block w-full cursor-pointer truncate rounded text-start system-xs-regular text-text-tertiary hover:underline focus-visible:outline-2 focus-visible:outline-state-accent-solid"
+            >
+              {target}
+            </button>
+          ) : (
+            <div className="mt-1 system-xs-regular text-text-tertiary">{target}</div>
+          )}
         </td>
         <td className="min-w-0 @max-3xl:col-start-2 @max-3xl:row-start-1 @max-3xl:text-end @3xl:px-3">
           <StatusBadge tone={tone} label={label} />
-          {task.error && (
+          {latest && (
+            <div className="mt-1 truncate system-xs-regular text-text-tertiary">
+              {originLabel(latest)}
+            </div>
+          )}
+          {native?.error && (
             <button
               type="button"
               {...disclosure('details')}
               className="mt-1 block w-full cursor-pointer truncate rounded text-start system-xs-regular text-text-tertiary hover:underline focus-visible:outline-2 focus-visible:outline-state-accent-solid @max-3xl:hidden"
             >
-              {task.error}
+              {native.error}
             </button>
           )}
         </td>
         <td className="min-w-0 @3xl:ps-3 @3xl:pe-4 @5xl:pe-8">
-          <div className="flex items-center gap-2 system-xs-regular">
-            <span className="grow truncate text-text-tertiary">{task.phase || '—'}</span>
-            <span className="font-medium tabular-nums">{progress}%</span>
-          </div>
-          <div
-            aria-hidden
-            className="mt-1.5 h-1 overflow-hidden rounded-full bg-util-colors-gray-gray-200"
-          >
-            <div
-              className={cn('h-full rounded-full', PROGRESS_COLORS[tone])}
-              style={{ width: `${progress}%` }}
-            />
-          </div>
+          <TaskProgress task={task} />
+          {latest && <ReportArtifact report={latest} />}
         </td>
         <td className="text-end @3xl:pe-6">
-          {count ? (
+          {activity || count ? (
             <button
               type="button"
-              {...disclosure('files')}
+              {...disclosure(action)}
               aria-labelledby={`${countId} ${taskId}`}
               className="inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-lg bg-state-accent-hover px-2.5 py-1.5 system-xs-medium text-util-colors-blue-blue-700 transition-colors hover:bg-state-accent-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-state-accent-solid"
             >
-              <span aria-hidden className="i-ri-folder-3-line size-4 shrink-0" />
-              <span id={countId}>{t(($) => $['skillManagement.detail.fileCount'], { count })}</span>
+              <span
+                aria-hidden
+                className={cn(
+                  'size-4 shrink-0',
+                  activity ? 'i-ri-tools-line' : 'i-ri-folder-3-line',
+                )}
+              />
+              <span id={countId}>
+                {activity
+                  ? `${t(($) => $['taskCenter.toolCalls'])} ${activity.calls}`
+                  : t(($) => $['skillManagement.detail.fileCount'], { ns: 'skill', count })}
+              </span>
               <span
                 aria-hidden
                 className={cn(
                   'i-ri-arrow-down-s-line size-3.5 shrink-0',
-                  expanded === 'files' && 'rotate-180',
+                  expanded === action && 'rotate-180',
                 )}
               />
             </button>
           ) : (
             <span className="text-text-quaternary @max-3xl:hidden">—</span>
           )}
+          {activity && (
+            <div className="mt-1 system-xs-regular text-text-tertiary tabular-nums">
+              {t(($) => $['taskCenter.turns'])} {activity.turns}
+            </div>
+          )}
         </td>
       </tr>
       {expanded && (
         <tr id={panelId} className="bg-background-section @max-3xl:block">
           <td colSpan={5} className="space-y-3 px-4 pb-4 @max-3xl:block @3xl:ps-11 @3xl:pe-6">
-            {expanded === 'files' ? (
-              <ArtifactList task={task} />
+            {expanded === 'files' && native ? (
+              <ArtifactList task={native} />
             ) : (
               <>
                 <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 leading-5 wrap-anywhere">
                   <dt className="text-text-tertiary">任务</dt>
-                  <dd className="font-mono">{task.task_id}</dd>
-                  <dt className="text-text-tertiary">目标</dt>
-                  <dd>{task.target || '—'}</dd>
-                  {task.phase && (
+                  <dd>{task?.task_id ?? title}</dd>
+                  {native || latest ? (
+                    <>
+                      <dt className="text-text-tertiary">目标</dt>
+                      <dd>{target}</dd>
+                    </>
+                  ) : null}
+                  {native?.phase && (
                     <>
                       <dt className="text-text-tertiary">阶段/进度</dt>
                       <dd>
-                        {task.phase} · {progress}%
+                        {native.phase}
+                        {native.progress != null && ` · ${taskProgress(native)}%`}
+                      </dd>
+                    </>
+                  )}
+                  {activity && (
+                    <>
+                      <dt className="text-text-tertiary">{t(($) => $['taskCenter.grouped'])}</dt>
+                      <dd>
+                        {t(($) => $['taskCenter.toolCalls'])} {activity.calls} ·{' '}
+                        {t(($) => $['taskCenter.turns'])} {activity.turns}
                       </dd>
                     </>
                   )}
                 </dl>
-                {task.error && (
+                {native?.error && (
                   <div className="flex gap-2 rounded-lg border border-divider-subtle bg-components-panel-bg p-3 leading-5">
                     <span
                       aria-hidden
@@ -249,10 +326,30 @@ function TaskRow({ task, label }: { task: ShannonTaskRow; label: string }) {
                       )}
                     />
                     <p className="max-h-40 min-w-0 grow overflow-y-auto wrap-anywhere whitespace-pre-wrap">
-                      {task.error}
+                      {native.error}
                     </p>
                   </div>
                 )}
+                {activity?.reports.map((report) => (
+                  <div
+                    key={report.task_id}
+                    className="grid items-center gap-3 rounded-lg border border-divider-subtle bg-components-panel-bg px-4 py-3 system-xs-regular @2xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto]"
+                  >
+                    <span className="font-mono wrap-anywhere">{report.task_id}</span>
+                    <StatusBadge
+                      tone={TASK_TONES[report.status] ?? 'disabled'}
+                      label={labels[report.status] ?? report.status}
+                    />
+                    <div className="min-w-0">
+                      <TaskProgress task={report} />
+                      {report !== latest && <ReportArtifact report={report} />}
+                    </div>
+                    <span className="text-text-tertiary">
+                      {originLabel(report)} ·{' '}
+                      {formatTime(report.reported_at, 'YYYY-MM-DD HH:mm:ss')}
+                    </span>
+                  </div>
+                ))}
               </>
             )}
           </td>
@@ -267,11 +364,11 @@ export function TaskTable({
   loading,
   labels,
 }: {
-  tasks: ShannonTaskRow[]
+  tasks: GatewayRow[]
   loading: boolean
   labels: Record<string, string>
 }) {
-  const { t } = useTranslation(['appLog'])
+  const { t } = useTranslation(['appLog', 'agentRoster'])
   return (
     <table
       aria-labelledby="task-center-tasks-heading"
@@ -283,7 +380,7 @@ export function TaskTable({
         <col />
         <col className="w-[16%] @5xl:w-1/5" />
         <col className="w-[22%] @5xl:w-[24%]" />
-        <col className="w-36" />
+        <col className="w-40 @5xl:w-44" />
       </colgroup>
       <thead className="border-t border-divider-subtle bg-background-section system-xs-medium text-text-tertiary @max-3xl:sr-only">
         <tr className="h-10 [&>th]:font-medium">
@@ -294,7 +391,7 @@ export function TaskTable({
             </span>
           </th>
           <th className="px-3 text-start" scope="col">
-            目标
+            Agent / 目标
           </th>
           <th className="px-3 text-start" scope="col">
             状态
@@ -303,7 +400,7 @@ export function TaskTable({
             阶段/进度
           </th>
           <th className="pe-6 text-end" scope="col">
-            产物
+            产物 / {t(($) => $['taskCenter.toolCalls'], { ns: 'agentRoster' })}
           </th>
         </tr>
       </thead>
@@ -327,9 +424,13 @@ export function TaskTable({
             </td>
           </tr>
         ) : (
-          tasks.map((task) => (
-            <TaskRow key={task.task_id} task={task} label={labels[task.status] ?? task.status} />
-          ))
+          tasks.map((row) =>
+            row.kind === 'activity' && row.session.task ? (
+              <RunTaskRow key={row.key} session={row.session} run={row.session.task} />
+            ) : (
+              <TaskRow key={row.key} row={row} labels={labels} />
+            ),
+          )
         )}
       </tbody>
     </table>

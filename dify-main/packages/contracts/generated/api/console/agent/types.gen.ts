@@ -1559,6 +1559,7 @@ export type AgentLogMessageItemResponse = {
   message_tokens: number
   query: string
   status: string
+  task?: AgentTaskRunResponse | null
   total_price: string
   total_tokens: number
   updated_at?: number | null
@@ -1677,8 +1678,10 @@ export type AgentSessionItemResponse = {
   can_resume: boolean
   conversation_id: string
   created_at: number
+  gateway?: AgentGatewaySummaryResponse | null
   identity: AgentSessionIdentity
   source: AgentSessionSource
+  task?: AgentTaskRunResponse | null
   title: string
   updated_at: number
 }
@@ -2184,6 +2187,15 @@ export type AgentLogFeedbackResponse = {
   rating: 'dislike' | 'like'
 }
 
+export type AgentTaskRunResponse = {
+  calls: number
+  returned: number
+  started_at: number
+  status: AgentTaskStatus
+  task_id: string
+  updated_at: number
+}
+
 export type SimpleAccount = {
   email: string
   id: string
@@ -2233,6 +2245,13 @@ export type KnowledgeFsCitation = {
   section_path?: Array<string>
   space_name: string
   start_offset?: number | null
+}
+
+export type AgentGatewaySummaryResponse = {
+  calls: number
+  last_call_at: number
+  reports: Array<AgentTaskReportResponse>
+  turns: number
 }
 
 export type AgentSessionIdentity = 'authenticated' | 'guest' | 'self' | 'unknown'
@@ -2682,6 +2701,8 @@ export type AgentModerationIoConfig = {
   [key: string]: unknown
 }
 
+export type AgentTaskStatus = 'canceled' | 'failed' | 'interrupted' | 'running' | 'succeeded'
+
 export type UserActionConfig = {
   button_style?: ButtonStyle
   id: string
@@ -2701,6 +2722,17 @@ export type FormInputConfig =
   | ({
       type: 'file-list'
     } & FileListInputConfig)
+
+export type AgentTaskReportResponse = {
+  artifact?: AgentTaskArtifactResponse | null
+  completed?: number | null
+  origin: 'agent' | 'verified'
+  phase: string
+  reported_at: number
+  status: 'canceled' | 'failed' | 'paused' | 'queued' | 'running' | 'succeeded'
+  task_id: string
+  total?: number | null
+}
 
 export type ToolProviderType =
   | 'api'
@@ -2849,6 +2881,12 @@ export type FileListInputConfig = {
   number_limits?: number
   output_variable_name: string
   type?: 'file-list'
+}
+
+export type AgentTaskArtifactResponse = {
+  download_url: string
+  name: string
+  size: number
 }
 
 export type AgentKnowledgeMetadataConditions = {
@@ -4530,6 +4568,7 @@ export type GetAgentByAgentIdSessionsData = {
     agent_id: string
   }
   query?: {
+    gateway_only?: boolean
     identity?: 'authenticated' | 'guest' | 'self' | 'unknown'
     keyword?: string
     limit?: number
@@ -4563,6 +4602,7 @@ export type GetAgentByAgentIdSessionsByConversationIdMessagesData = {
   query?: {
     limit?: number
     page?: number
+    task_id?: string
   }
   url: '/agent/{agent_id}/sessions/{conversation_id}/messages'
 }
@@ -5069,8 +5109,8 @@ export type GetAgentByAgentIdWorkbenchMessagesData = {
   query: {
     conversation_id: string
     first_id?: string
-    limit?: number
     full_history?: boolean
+    limit?: number
   }
   url: '/agent/{agent_id}/workbench/messages'
 }

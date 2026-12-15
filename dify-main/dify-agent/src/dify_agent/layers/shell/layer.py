@@ -8,7 +8,7 @@ import json
 import logging
 import re
 from dataclasses import dataclass, field
-from typing import ClassVar, NotRequired, Protocol, TypedDict, override, runtime_checkable
+from typing import Annotated, ClassVar, NotRequired, Protocol, TypedDict, override, runtime_checkable
 
 from pydantic import BaseModel, ConfigDict, Field, NonNegativeInt, field_validator, model_validator
 from pydantic_ai import RunContext
@@ -20,6 +20,7 @@ from pydantic_ai.models import ModelRequestContext
 from pydantic_ai.run import AgentRunResult
 from pydantic_ai.tools import ToolDefinition
 from pydantic_ai.toolsets import FunctionToolset
+from shellctl.shared import SHELL_TOOL_HARD_TIMEOUT_SECONDS
 from typing_extensions import Self
 
 from dify_agent.adapters.shell.protocols import (
@@ -36,7 +37,8 @@ from dify_agent.runtime.context import Deps
 from dify_agent.layers.shell.configs import DifyShellLayerConfig
 from dify_agent.layers.shell.output_text import normalized_output_text, utf8_prefix, utf8_suffix
 from dify_agent.runtime.command_runner import execute_complete_with_commands
-from dify_agent.runtime.rea_dependencies import approval_command
+from dify_agent.runtime.rea_dependencies import apk_turn, approval_command
+from dify_agent.runtime.workspace_input import prepare_workspace_input
 from dify_agent.runtime.workspace_access import WorkspaceApprovals, WorkspaceOperation
 from dify_agent.runtime_backend import BindingLostError, RuntimeLease
 
@@ -51,11 +53,13 @@ class _HasErrorCode(Protocol):
 
 DEFAULT_TIMEOUT_SECONDS = 30.0
 DEFAULT_TERMINATE_GRACE_SECONDS = 10.0
+_ShellTimeout = Annotated[float, Field(gt=0, le=SHELL_TOOL_HARD_TIMEOUT_SECONDS)]
+_ShellWaitTimeout = Annotated[float, Field(ge=0, le=SHELL_TOOL_HARD_TIMEOUT_SECONDS)]
 _SHELL_OUTPUT_PROMPT_EDGE_BYTES = 4 * 1024
 _SHELLCTL_OUTPUT_LIMIT_BYTES = 2 * _SHELL_OUTPUT_PROMPT_EDGE_BYTES
 _REMOTE_COMPLETE_OUTPUT_MAX_BYTES = 1024 * 1024
 _REMOTE_COMMAND_TIMEOUT_SECONDS = 60.0
-_SHELL_LAYER_PREFIX_PROMPT = """You can run commands in an isolated shell workspace.
+_SHELL_LAYER_PREFIX_PROMPT = f"""You can run commands in an isolated shell workspace.
 
 Available shell tools:
 
@@ -86,8 +90,8 @@ Common arguments:
   Never invent a job_id.
 
 - timeout:
-  Maximum time in seconds to wait for output or completion for this tool call.
-  A timeout does not necessarily mean the job has stopped; if done=false, use shell_wait again.
+  Wait at most {SHELL_TOOL_HARD_TIMEOUT_SECONDS:g} seconds per call. Use a positive value for shell_run and shell_input.
+  For a longer job, use shell_wait with the same job_id while done=false. Do not start a second job.
 
 - text:
   Text to send to the running process stdin. Used by shell_input.
@@ -153,7 +157,7 @@ import httpx
 from rich import print
 
 response = httpx.get("https://example.com", timeout=10)
-print(f"[green]status:[/green] {response.status_code}")
+print(f"[green]status:[/green] {{response.status_code}}")
 [end script]"""
 _BUILD_DRAFT_WORKING_LOCATION_PROMPT = """Working location:
 
@@ -315,28 +319,28 @@ class Capability(AbstractCapability[Deps]):
 
         @toolset.tool(name="shell_run")
         async def shell_run(
-            ctx: RunContext[Deps], script: str, timeout: float = DEFAULT_TIMEOUT_SECONDS
+            ctx: RunContext[Deps], script: str, timeout: _ShellTimeout = DEFAULT_TIMEOUT_SECONDS
         ) -> ShellRunToolResult:
             """Start a shell job and return its output and status."""
             return await ctx.deps.resources.shells[self.name]._tool_run(script, timeout)
 
         @toolset.tool(name="shell_wait")
         async def shell_wait(
-            ctx: RunContext[Deps], job_id: str, timeout: float = DEFAULT_TIMEOUT_SECONDS
+            ctx: RunContext[Deps], job_id: str, timeout: _ShellWaitTimeout = DEFAULT_TIMEOUT_SECONDS
         ) -> ShellRunToolResult:
             """Wait for output or completion from an existing shell job."""
             return await ctx.deps.resources.shells[self.name]._tool_wait(job_id, timeout)
 
         @toolset.tool(name="shell_input")
         async def shell_input(
-            ctx: RunContext[Deps], job_id: str, text: str, timeout: float = DEFAULT_TIMEOUT_SECONDS
+            ctx: RunContext[Deps], job_id: str, text: str, timeout: _ShellTimeout = DEFAULT_TIMEOUT_SECONDS
         ) -> ShellRunToolResult:
             """Send stdin to a shell job and wait for its next output."""
             return await ctx.deps.resources.shells[self.name]._tool_input(job_id, text, timeout)
 
         @toolset.tool(name="shell_interrupt")
         async def shell_interrupt(
-            ctx: RunContext[Deps], job_id: str, grace_seconds: float = DEFAULT_TERMINATE_GRACE_SECONDS
+            ctx: RunContext[Deps], job_id: str, grace_seconds: _ShellWaitTimeout = DEFAULT_TERMINATE_GRACE_SECONDS
         ) -> ShellInterruptToolResult:
             """Interrupt a running shell job and return its final status."""
             return await ctx.deps.resources.shells[self.name]._tool_interrupt(job_id, grace_seconds)
@@ -419,6 +423,7 @@ class Capability(AbstractCapability[Deps]):
         session = ShellSession(self.name, ctx.deps)
         ctx.deps.resources.shells[self.name] = session
         try:
+            query = ""
             scope = self._workspace_approval_scope(ctx.deps)
             if scope is not None:
                 prompt = ctx.deps.layers.get("agent_app_user_prompt")
@@ -438,7 +443,22 @@ class Capability(AbstractCapability[Deps]):
                         )
                 state.initialized = True
                 session.save_state(state)
-            return await handler()
+            with apk_turn(ctx.deps, query) as turn:
+                if turn == "duplicate":
+                    self._workspace_notice = "本对话中相同的 APK 请求仍在运行，已跳过重复提交。请查看前一条请求的进度。"
+                elif turn == "active":
+                    if scope is not None and self._workspace_notice is None:
+                        directory = scope[0].chat_directory(scope[1])
+                        if directory is not None:
+                            self._workspace_instructions += await prepare_workspace_input(session, query, directory)
+                    self._workspace_instructions += (
+                        "\nFor APK package metadata use rea__inspect_android_package with detail=summary and "
+                        "the /app/workspace/<name>.apk path. The read-only reader provides package details only. "
+                        "Its Java runtime and tools are not shell commands. If an operation is unavailable or "
+                        "a command is missing, report the exact limitation and any verified result promptly. "
+                        "Do not repeat failed commands or claim that files were exported."
+                    )
+                return await handler()
         finally:
             try:
                 await session._delete_tracked_jobs_best_effort(session.runtime_state.job_ids)

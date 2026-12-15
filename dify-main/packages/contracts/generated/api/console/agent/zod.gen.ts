@@ -2185,42 +2185,6 @@ export const zAgentLogFeedbackResponse = z.object({
 })
 
 /**
- * AgentLogMessageItemResponse
- */
-export const zAgentLogMessageItemResponse = z.object({
-  answer: z.string(),
-  answer_tokens: z.int(),
-  conversation_id: z.string(),
-  created_at: z.int().nullish(),
-  currency: z.string(),
-  error: z.string().nullish(),
-  feedback_enabled: z.boolean().optional().default(false),
-  feedbacks: z.array(zAgentLogFeedbackResponse).optional(),
-  from_account_id: z.string().nullish(),
-  from_end_user_id: z.string().nullish(),
-  id: z.string(),
-  latency: z.number(),
-  message_id: z.string(),
-  message_tokens: z.int(),
-  query: z.string(),
-  status: z.string(),
-  total_price: z.string(),
-  total_tokens: z.int(),
-  updated_at: z.int().nullish(),
-})
-
-/**
- * AgentLogMessageListResponse
- */
-export const zAgentLogMessageListResponse = z.object({
-  data: z.array(zAgentLogMessageItemResponse),
-  has_more: z.boolean(),
-  limit: z.int(),
-  page: z.int(),
-  total: z.int(),
-})
-
-/**
  * SimpleAccount
  */
 export const zSimpleAccount = z.object({
@@ -2324,31 +2288,6 @@ export const zAgentSessionIdentity = z.enum(['authenticated', 'guest', 'self', '
  * AgentSessionSource
  */
 export const zAgentSessionSource = z.enum(['webapp', 'workbench'])
-
-/**
- * AgentSessionItemResponse
- */
-export const zAgentSessionItemResponse = z.object({
-  can_resume: z.boolean(),
-  conversation_id: z.string(),
-  created_at: z.int(),
-  identity: zAgentSessionIdentity,
-  source: zAgentSessionSource,
-  title: z.string(),
-  updated_at: z.int(),
-})
-
-/**
- * AgentSessionListResponse
- */
-export const zAgentSessionListResponse = z.object({
-  can_start: z.boolean(),
-  data: z.array(zAgentSessionItemResponse),
-  has_more: z.boolean(),
-  limit: z.int(),
-  page: z.int(),
-  total: z.int(),
-})
 
 /**
  * AgentAverageResponseTimeStatisticResponse
@@ -3247,6 +3186,66 @@ export const zAgentAppFeaturesPayload = z.object({
 })
 
 /**
+ * AgentTaskStatus
+ */
+export const zAgentTaskStatus = z.enum([
+  'canceled',
+  'failed',
+  'interrupted',
+  'running',
+  'succeeded',
+])
+
+/**
+ * AgentTaskRunResponse
+ */
+export const zAgentTaskRunResponse = z.object({
+  calls: z.int(),
+  returned: z.int(),
+  started_at: z.int(),
+  status: zAgentTaskStatus,
+  task_id: z.string(),
+  updated_at: z.int(),
+})
+
+/**
+ * AgentLogMessageItemResponse
+ */
+export const zAgentLogMessageItemResponse = z.object({
+  answer: z.string(),
+  answer_tokens: z.int(),
+  conversation_id: z.string(),
+  created_at: z.int().nullish(),
+  currency: z.string(),
+  error: z.string().nullish(),
+  feedback_enabled: z.boolean().optional().default(false),
+  feedbacks: z.array(zAgentLogFeedbackResponse).optional(),
+  from_account_id: z.string().nullish(),
+  from_end_user_id: z.string().nullish(),
+  id: z.string(),
+  latency: z.number(),
+  message_id: z.string(),
+  message_tokens: z.int(),
+  query: z.string(),
+  status: z.string(),
+  task: zAgentTaskRunResponse.nullish(),
+  total_price: z.string(),
+  total_tokens: z.int(),
+  updated_at: z.int().nullish(),
+})
+
+/**
+ * AgentLogMessageListResponse
+ */
+export const zAgentLogMessageListResponse = z.object({
+  data: z.array(zAgentLogMessageItemResponse),
+  has_more: z.boolean(),
+  limit: z.int(),
+  page: z.int(),
+  total: z.int(),
+})
+
+/**
  * ToolProviderType
  *
  * Enum class for tool provider
@@ -3814,6 +3813,66 @@ export const zFileListInputConfig = z.object({
   number_limits: z.int().gte(0).optional().default(0),
   output_variable_name: z.string(),
   type: z.literal('file-list').optional().default('file-list'),
+})
+
+/**
+ * AgentTaskArtifactResponse
+ */
+export const zAgentTaskArtifactResponse = z.object({
+  download_url: z.string(),
+  name: z.string(),
+  size: z.int(),
+})
+
+/**
+ * AgentTaskReportResponse
+ */
+export const zAgentTaskReportResponse = z.object({
+  artifact: zAgentTaskArtifactResponse.nullish(),
+  completed: z.int().nullish(),
+  origin: z.enum(['agent', 'verified']),
+  phase: z.string(),
+  reported_at: z.int(),
+  status: z.enum(['canceled', 'failed', 'paused', 'queued', 'running', 'succeeded']),
+  task_id: z.string(),
+  total: z.int().nullish(),
+})
+
+/**
+ * AgentGatewaySummaryResponse
+ */
+export const zAgentGatewaySummaryResponse = z.object({
+  calls: z.int(),
+  last_call_at: z.int(),
+  reports: z.array(zAgentTaskReportResponse),
+  turns: z.int(),
+})
+
+/**
+ * AgentSessionItemResponse
+ */
+export const zAgentSessionItemResponse = z.object({
+  can_resume: z.boolean(),
+  conversation_id: z.string(),
+  created_at: z.int(),
+  gateway: zAgentGatewaySummaryResponse.nullish(),
+  identity: zAgentSessionIdentity,
+  source: zAgentSessionSource,
+  task: zAgentTaskRunResponse.nullish(),
+  title: z.string(),
+  updated_at: z.int(),
+})
+
+/**
+ * AgentSessionListResponse
+ */
+export const zAgentSessionListResponse = z.object({
+  can_start: z.boolean(),
+  data: z.array(zAgentSessionItemResponse),
+  has_more: z.boolean(),
+  limit: z.int(),
+  page: z.int(),
+  total: z.int(),
 })
 
 /**
@@ -5011,6 +5070,7 @@ export const zGetAgentByAgentIdSessionsPath = z.object({
 })
 
 export const zGetAgentByAgentIdSessionsQuery = z.object({
+  gateway_only: z.boolean().optional().default(false),
   identity: z.enum(['authenticated', 'guest', 'self', 'unknown']).optional(),
   keyword: z.string().max(255).optional(),
   limit: z.int().gte(1).lte(100).optional().default(25),
@@ -5031,6 +5091,7 @@ export const zGetAgentByAgentIdSessionsByConversationIdMessagesPath = z.object({
 export const zGetAgentByAgentIdSessionsByConversationIdMessagesQuery = z.object({
   limit: z.int().gte(1).lte(100).optional().default(25),
   page: z.int().gte(1).optional().default(1),
+  task_id: z.uuid().optional(),
 })
 
 /**
@@ -5249,8 +5310,8 @@ export const zGetAgentByAgentIdWorkbenchMessagesPath = z.object({
 export const zGetAgentByAgentIdWorkbenchMessagesQuery = z.object({
   conversation_id: z.string(),
   first_id: z.string().optional(),
-  limit: z.int().gte(1).lte(100).optional().default(20),
   full_history: z.boolean().optional().default(false),
+  limit: z.int().gte(1).lte(100).optional().default(20),
 })
 
 /**

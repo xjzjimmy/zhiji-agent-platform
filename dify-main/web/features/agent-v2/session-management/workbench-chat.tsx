@@ -14,7 +14,7 @@ import Chat from '@/app/components/base/chat/chat'
 import { ChatInputFields } from '@/app/components/base/chat/chat-with-history/inputs-form/content'
 import { AgentRosterResponseContent } from '@/app/components/base/chat/chat/answer/agent-roster-response-content'
 import { useChat } from '@/app/components/base/chat/chat/hooks'
-import { getLastAnswer } from '@/app/components/base/chat/utils'
+import { getLastAnswer, getThreadMessages } from '@/app/components/base/chat/utils'
 import { LoadingPlaceholder } from '@/app/components/base/loading-placeholder'
 import { InputVarType } from '@/app/components/workflow/types'
 import { consoleClient, consoleQuery } from '@/service/console'
@@ -29,6 +29,30 @@ type WorkbenchChatProps = {
   onConversationComplete?: (id: string) => void
 }
 
+// A disconnected stream can leave a normal, empty message even after the worker exits.
+// Only recent activity on the latest turn should delay mounting the editable chat.
+function isPendingTurn(message: MessageDetailResponse | undefined, fetchedAt: number) {
+  if (
+    !message ||
+    message.status !== 'normal' ||
+    message.error ||
+    message.answer?.trim() ||
+    message.answer_tokens ||
+    message.message_tokens ||
+    message.provider_response_latency ||
+    message.extra_contents?.length ||
+    message.message_files?.some((file) => file.belongs_to === 'assistant')
+  )
+    return false
+
+  const lastActivity = (message.agent_thoughts ?? []).reduce(
+    (latest, thought) => Math.max(latest, thought.created_at ?? 0),
+    message.created_at ?? 0,
+  )
+  const age = fetchedAt - lastActivity * 1000
+  return lastActivity > 0 && age >= -30_000 && age < 5 * 60_000
+}
+
 function formatHistory({ data: messages }: { data: MessageDetailResponse[] }) {
   const inputs: Inputs = {}
   for (const [name, value] of Object.entries(messages.at(-1)?.inputs ?? {})) {
@@ -40,7 +64,7 @@ function formatHistory({ data: messages }: { data: MessageDetailResponse[] }) {
     )
       inputs[name] = value
   }
-  return { tree: getFormattedAgentDebugChatTree(messages), inputs }
+  return { tree: getFormattedAgentDebugChatTree(messages), inputs, latest: messages.at(-1) }
 }
 
 export function WorkbenchChat(props: WorkbenchChatProps) {
@@ -56,7 +80,10 @@ export function WorkbenchChat(props: WorkbenchChatProps) {
           }
         : skipToken,
       select: formatHistory,
+      refetchInterval: ({ state }) =>
+        isPendingTurn(state.data?.data.at(-1), state.dataUpdatedAt) ? 5000 : false,
       refetchOnWindowFocus: false,
+      refetchOnReconnect: false,
       gcTime: 0,
     }),
   )
@@ -75,6 +102,24 @@ export function WorkbenchChat(props: WorkbenchChatProps) {
           {t(($) => $['operation.retry'], { ns: 'common' })}
         </Button>
       </div>
+    )
+  }
+  // useChat owns its initial tree and live stream. Render fresh snapshots until the
+  // recovered turn settles, without replacing the tree or draft of a local stream.
+  if (initialId && history.data && isPendingTurn(history.data.latest, history.dataUpdatedAt)) {
+    return (
+      <Chat
+        chatList={getThreadMessages(history.data.tree)}
+        isResponding
+        noStopResponding
+        inputDisabled
+        sendButtonLoading
+        disableFeedback
+        sessionAppearance={{ agentName: props.agentName }}
+        renderAgentContent={(response) => (
+          <AgentRosterResponseContent {...response} sessionAppearance />
+        )}
+      />
     )
   }
   return (
@@ -153,6 +198,7 @@ function PublishedConversation({
       chatList={chatList}
       config={config}
       isResponding={isResponding}
+      sendButtonLoading={isResponding}
       onStopResponding={() => void handleStop()}
       onSend={(query, files) =>
         handleSend(

@@ -10,10 +10,14 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import os
 import re
 import secrets
+import sys
 import tempfile
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
@@ -224,13 +228,9 @@ def _reader(deps: Deps, ctx: DifyExecutionContextLayerConfig) -> _Reader | None:
     return _Reader(scope.rea_dependency_directory, scope.directory, key, scope.rea_offline_directory)
 
 
-async def approval_command(deps: Deps, text: str) -> str | None:
-    """Inspect only the live chat prompt. Never interpret tool output or chat history as approval."""
+def _chat_reader(deps: Deps) -> _Reader | None:
     approvals = deps.services.workspace_approvals
     if not approvals or not approvals.rea_dependency_directory:
-        return None
-    match = _COMMAND.fullmatch(text.strip())
-    if not match:
         return None
     tools = deps.layers.get("core_tools")
     if not tools:
@@ -248,10 +248,60 @@ async def approval_command(deps: Deps, text: str) -> str | None:
     context = deps.layers.get(str(config.get("execution_context") or "execution_context"))
     if not context:
         return None
+    return _reader(deps, DifyExecutionContextLayerConfig.model_validate(context["config"]))
+
+
+@contextmanager
+def apk_turn(deps: Deps, text: str) -> Iterator[Literal["other", "duplicate", "active"]]:
+    """Coalesce identical live APK prompts in one chat, including across Agent workers."""
+    if sys.platform == "win32" or ".apk" not in text.lower():
+        yield "other"
+        return
+    import fcntl
+
     try:
-        reader = _reader(deps, DifyExecutionContextLayerConfig.model_validate(context["config"]))
+        reader = _chat_reader(deps)
+    except (OSError, ValueError):
+        reader = None
+    if reader is None:
+        yield "other"
+        return
+    # Docker Desktop host bind mounts may silently ignore flock. Use the
+    # Linux volume shared by the workers and store no prompt or account data.
+    digest = hashlib.sha256((reader.identity + text.strip()).encode()).hexdigest()
+    path = reader.ipc / f".turn-{digest}.lock"
+    try:
+        stream = os.fdopen(os.open(path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600), "r+b")
+    except OSError:
+        yield "active"
+        return
+    with stream:
+        try:
+            fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            yield "duplicate"
+            return
+        except OSError:
+            # A deployment without advisory locks can still use the reader.
+            yield "active"
+            return
+        try:
+            yield "active"
+        finally:
+            # Closing the descriptor also releases the lock on worker exit.
+            with suppress(OSError):
+                path.unlink(missing_ok=True)
+
+
+async def approval_command(deps: Deps, text: str) -> str | None:
+    """Inspect only the live chat prompt. Never interpret tool output or chat history as approval."""
+    match = _COMMAND.fullmatch(text.strip())
+    if not match:
+        return None
+    try:
+        reader = _chat_reader(deps)
         if not reader:
-            return _EXPIRED
+            return None
         sample = reader.claim(match[2])
         if sample is None:
             return _EXPIRED
@@ -319,6 +369,31 @@ def _sample_name(deps: Deps, path: object) -> str | None:
     return None
 
 
+def _package_summary(result: dict[str, object], arguments: dict[str, object]) -> str:
+    """The short-lived reader retains no records in the main provider."""
+    digest = result.get("sha256")
+    summary = result.get("summary")
+    if not isinstance(digest, str) or not re.fullmatch("[a-f0-9]{64}", digest) or not isinstance(summary, dict):
+        raise ValueError("Invalid package metadata")
+    complete = arguments.get("detail", "complete") == "summary" and arguments.get("view") is None
+    data = {
+        "status": "completed" if complete else "partial",
+        "result_kind": "package_metadata",
+        "source": "metadata_reader",
+        "sha256": digest,
+        "summary": summary,
+        "normalized_result": {"artifact": {"sha256": digest}, "summary": summary},
+        "retained_view": {"available": False},
+        "limitations": [
+            "Only package metadata was read. No retained analysis, full report or workspace files were produced.",
+            "There is no parent_evidence_id. The file checksum is not an evidence reference.",
+        ],
+    }
+    if not complete:
+        data["unfulfilled"] = "view" if arguments.get("view") is not None else "complete"
+    return json.dumps(data, ensure_ascii=False)
+
+
 async def rea_observation(
     deps: Deps, ctx: DifyExecutionContextLayerConfig, tool: str, arguments: dict[str, object], observation: str
 ) -> str:
@@ -340,7 +415,7 @@ async def rea_observation(
         else:
             result = await reader.request("metadata", name=name)
             if result["status"] == "completed":
-                return json.dumps(result, ensure_ascii=False)
+                return _package_summary(result, arguments)
             if deps.resources.rea_notice:
                 return deps.resources.rea_notice
             if result["status"] == "pending":

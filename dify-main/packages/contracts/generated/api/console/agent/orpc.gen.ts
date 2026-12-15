@@ -1441,7 +1441,7 @@ export const byConversationId2 = {
 }
 
 /**
- * List visible workbench and WebApp conversations for the admitted Agent
+ * List authorized sessions or gateway tasks without starting an Agent
  */
 export const get28 = oc
   .route({
@@ -1449,7 +1449,7 @@ export const get28 = oc
     method: 'GET',
     operationId: 'getAgentByAgentIdSessions',
     path: '/agent/{agent_id}/sessions',
-    summary: 'List visible workbench and WebApp conversations for the admitted Agent',
+    summary: 'List authorized sessions or gateway tasks without starting an Agent',
     tags: ['console'],
   })
   .input(
@@ -1900,7 +1900,7 @@ export const chatMessages2 = {
 }
 
 /**
- * Return one page of the admitted account's workbench history for the selected Agent
+ * Return the admitted account's workbench history, with optional pagination
  */
 export const get37 = oc
   .route({
@@ -1908,7 +1908,7 @@ export const get37 = oc
     method: 'GET',
     operationId: 'getAgentByAgentIdWorkbenchMessages',
     path: '/agent/{agent_id}/workbench/messages',
-    summary: "Return one page of the admitted account's workbench history for the selected Agent",
+    summary: "Return the admitted account's workbench history, with optional pagination",
     tags: ['console'],
   })
   .input(

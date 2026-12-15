@@ -68,6 +68,7 @@
   "agentDetail.configure.answer.activity.startingCommands": "Əmrlər başladılır",
   "agentDetail.configure.answer.duration.minute": "{{count}} dəq",
   "agentDetail.configure.answer.duration.second": "{{count}} san",
+  "agentDetail.configure.answer.responding": "Cavab hazırlanır…",
   "agentDetail.configure.answer.responseEnded": "Cavab tamamlandı",
   "agentDetail.configure.answer.thinking": "Düşünür",
   "agentDetail.configure.build.empty.communityEditionTip": "Community Edition buraxılışı çıxarılmış konfiqurasiyaların versiyalarını saxlasa da, fayl sisteminin özündə versiyaların saxlanmasını dəstəkləmir. Qurma rejimində əməliyyatlarınızı ehtiyatla yerinə yetirin, çünki fayl sistemindəki dəyişikliklər real vaxtda baş verir və onları həmişə tam geri qaytarmaq olmur. Community Edition buraxılışı geniş xarici auditoriyaya xidmət göstərmək üçün ideal seçim deyil.",

@@ -1,0 +1,8 @@
+--- a/pydantic_ai_harness/compaction/_summarizing_compaction.py
++++ b/pydantic_ai_harness/compaction/_summarizing_compaction.py
+@@ -627,3 +627,4 @@
+         )
+-        result = await agent.run(prompt, usage=ctx.usage)
++        # Shared counters must use the same run budget, including summary requests.
++        result = await agent.run(prompt, usage=ctx.usage, usage_limits=ctx.usage_limits)
+         return result.output.strip()

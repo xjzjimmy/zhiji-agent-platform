@@ -158,12 +158,15 @@ export function getFormattedAgentDebugChatTree(
         inputs: item.inputs,
         query: item.query,
       },
-      more: {
-        time: '',
-        tokens: answerTokens + messageTokens,
-        latency: latency.toFixed(2),
-        tokens_per_second: latency > 0 ? (answerTokens / latency).toFixed(2) : undefined,
-      },
+      more:
+        latency || answerTokens || messageTokens || answer
+          ? {
+              time: '',
+              tokens: answerTokens + messageTokens,
+              latency: latency.toFixed(2),
+              tokens_per_second: latency > 0 ? (answerTokens / latency).toFixed(2) : undefined,
+            }
+          : undefined,
     })
   })
 

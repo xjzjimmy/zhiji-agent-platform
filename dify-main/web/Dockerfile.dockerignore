@@ -10,7 +10,7 @@
 !e2e/package.json
 !packages/
 !packages/**/
-!packages/**/package.json
+!packages/**
 !sdks/
 !sdks/nodejs-client/
 !sdks/nodejs-client/package.json

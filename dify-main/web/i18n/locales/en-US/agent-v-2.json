@@ -68,6 +68,7 @@
   "agentDetail.configure.answer.activity.startingCommands": "Starting commands",
   "agentDetail.configure.answer.duration.minute": "{{count}}m",
   "agentDetail.configure.answer.duration.second": "{{count}}s",
+  "agentDetail.configure.answer.responding": "Replying…",
   "agentDetail.configure.answer.responseEnded": "Response ended",
   "agentDetail.configure.answer.thinking": "Thinking",
   "agentDetail.configure.build.empty.communityEditionTip": "Community Edition, while offering versioning to the extracted configs, does not support versioning on the file system itself. Be careful with your actions in Build mode, as changes made to the file system happen in real time and cannot always be neatly reverted. Community Edition is not your ideal choice for serving mass external audiences.",

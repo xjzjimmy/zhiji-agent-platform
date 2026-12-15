@@ -305,7 +305,8 @@ const ChatInputArea = ({
             'overflow-hidden rounded-xl border border-components-chat-input-border bg-components-panel-bg-blur pb-2.25 shadow-md',
           isDragActive &&
             'border border-dashed border-components-option-card-option-selected-border',
-          disabled && 'pointer-events-none border-components-panel-border opacity-50 shadow-none',
+          disabled && 'pointer-events-none border-components-panel-border shadow-none',
+          disabled && !sessionAppearance && 'opacity-50',
         )}
       >
         <div className={cn(!sessionAppearance && 'px-2.25 pt-2.25')}>

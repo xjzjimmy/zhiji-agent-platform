@@ -68,6 +68,7 @@
   "agentDetail.configure.answer.activity.startingCommands": "Запуск команд",
   "agentDetail.configure.answer.duration.minute": "{{count}} хв",
   "agentDetail.configure.answer.duration.second": "{{count}} с",
+  "agentDetail.configure.answer.responding": "Формується відповідь…",
   "agentDetail.configure.answer.responseEnded": "Відповідь завершено",
   "agentDetail.configure.answer.thinking": "Розмірковує",
   "agentDetail.configure.build.empty.communityEditionTip": "Community Edition, хоча й пропонує версіонування витягнутих конфігурацій, не підтримує версіонування самої файлової системи. Будьте обережні з діями в режимі Build, адже зміни файлової системи відбуваються в реальному часі й не завжди можуть бути чисто скасовані. Community Edition не є ідеальним вибором для обслуговування масової зовнішньої аудиторії.",

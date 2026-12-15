@@ -154,6 +154,10 @@ const Chat: FC<ChatProps> = ({
   const responseStatusRef = useRef<HTMLDivElement>(null)
   const wasRespondingRef = useRef(false)
   const hasAgentContent = !!renderAgentContent
+  const sessionReplyStatus =
+    sessionAppearance && isResponding
+      ? t(($) => $['agentDetail.configure.answer.responding'])
+      : undefined
 
   // Keep the live region mounted before a response starts. Synchronize only
   // lifecycle transitions, never the streaming answer or elapsed-time counter.
@@ -165,16 +169,18 @@ const Chat: FC<ChatProps> = ({
     }
 
     const announcement = isResponding
-      ? t(($) => $['agentDetail.configure.answer.thinking'], { ns: 'agentV2' })
+      ? (sessionReplyStatus ??
+        t(($) => $['agentDetail.configure.answer.thinking'], { ns: 'agentV2' }))
       : wasRespondingRef.current
         ? t(($) => $['agentDetail.configure.answer.responseEnded'], { ns: 'agentV2' })
         : undefined
     if (announcement && status.textContent !== announcement) status.textContent = announcement
     wasRespondingRef.current = !!isResponding
-  }, [hasAgentContent, isResponding, t])
+  }, [hasAgentContent, isResponding, sessionReplyStatus, t])
   const { chatContainerRef, chatContainerInnerRef, chatFooterRef, chatFooterInnerRef } =
     useChatLayout({
       chatList,
+      followContentResize: !!sessionAppearance && !noChatInput,
       sidebarCollapseState,
     })
 
@@ -314,7 +320,9 @@ const Chat: FC<ChatProps> = ({
             {!noChatInput && (
               <ChatInputArea
                 botName={inputPlaceholderBotName || appData?.site?.title || 'Bot'}
-                customPlaceholder={inputPlaceholder ?? appData?.site?.input_placeholder}
+                customPlaceholder={
+                  sessionReplyStatus ?? inputPlaceholder ?? appData?.site?.input_placeholder
+                }
                 disabled={inputDisabled}
                 showFeatureBar={showFeatureBar}
                 showFileUpload={showFileUpload}

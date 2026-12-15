@@ -314,6 +314,14 @@ class AgentAppGenerator(MessageBasedAppGenerator):
                     )
 
                 runner = self._build_runner()
+                task_store = None
+                if (
+                    dify_context.invoke_from in {InvokeFrom.EXPLORE, InvokeFrom.WEB_APP}
+                    and agent.name.strip().casefold() == "rea"
+                ):
+                    from extensions.ext_application_services import application_services
+
+                    task_store = application_services().agent_observability
                 image_detail_config = (
                     application_generate_entity.file_upload_config.image_config.detail
                     if (
@@ -324,6 +332,7 @@ class AgentAppGenerator(MessageBasedAppGenerator):
                 )
                 runner.run(
                     dify_context=dify_context,
+                    task_store=task_store,
                     agent_id=application_generate_entity.agent_id,
                     agent_config_snapshot_id=application_generate_entity.agent_config_snapshot_id,
                     agent_config_version_kind=application_generate_entity.agent_config_version_kind,

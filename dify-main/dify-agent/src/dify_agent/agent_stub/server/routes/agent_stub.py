@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 
 from fastapi import APIRouter, Header, HTTPException, Request
+from fastapi.responses import StreamingResponse
 from pydantic import ValidationError
 
 from dify_agent.agent_stub.protocol.agent_stub import (
@@ -103,6 +104,21 @@ def create_agent_stub_http_router(
             return await service.connect(authorization=authorization)
         except AgentStubControlPlaneError as exc:
             raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+
+    @router.get("/files/workspace-input/{key}", include_in_schema=False)
+    async def workspace_input(
+        key: str, authorization: str | None = Header(default=None, alias="Authorization")
+    ) -> StreamingResponse:
+        from dify_agent.runtime.workspace_input import claim_input
+
+        try:
+            principal = service.authenticate(authorization=authorization)
+        except AgentStubControlPlaneError as exc:
+            raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+        content = claim_input(key, principal.execution_context)
+        if content is None:
+            raise HTTPException(status_code=404, detail="Workspace input unavailable.")
+        return StreamingResponse(content, media_type="application/octet-stream", headers={"Cache-Control": "no-store"})
 
     @router.post("/files/upload-request", response_model=AgentStubFileUploadResponse)
     async def create_file_upload_request(

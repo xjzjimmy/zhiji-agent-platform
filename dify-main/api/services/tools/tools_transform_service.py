@@ -527,8 +527,15 @@ class ToolTransformService:
                 prop_type = resolve_property_type(prop)
                 if prop_type in type_mapping:
                     prop_type = type_mapping[prop_type]
-                # Keep the raw schema for multi-type unions so the LLM sees every accepted type, not just prop_type.
-                input_schema = prop if prop_type in complex_types or schema_accepts_multiple_types(prop) else None
+                # Preserve MCP scalar constraints when the generic parameter type would lose them.
+                keep_schema = prop_type in complex_types or schema_accepts_multiple_types(prop) or (
+                    prop.get("type") in ("string", "integer", "number", "boolean")
+                    and any(key in prop for key in (
+                        "enum", "const", "pattern", "format", "minimum", "maximum",
+                        "minLength", "maxLength", "exclusiveMinimum", "exclusiveMaximum", "multipleOf",
+                    ))
+                )
+                input_schema = prop if keep_schema else None
                 parameters.append(
                     create_parameter(name, current_description, prop_type, name in required, input_schema)
                 )

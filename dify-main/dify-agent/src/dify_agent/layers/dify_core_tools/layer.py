@@ -87,6 +87,48 @@ class Toolset(FunctionToolset[Deps]):
         tool_name = tool_config.name or tool_config.tool_name
         tool_description = tool_config.description or tool_name
         tool_schema = deepcopy(tool_config.parameters_json_schema)
+        if tool_config.provider_type == "mcp" and tool_config.provider_id == "rea":
+            if tool_config.tool_name == "rea__inspect_android_package":
+                tool_schema["additionalProperties"] = False
+                tool_description += (
+                    " The alternate metadata reader returns result_kind=package_metadata only. "
+                    "Its summary has no retained reference and does not indicate a file export. "
+                    "An unfulfilled view or complete report has status=partial."
+                )
+            elif tool_config.tool_name == "rea__inspect_analysis_view":
+                tool_schema["additionalProperties"] = False
+                props = tool_schema.get("properties", {})
+                source, view = props.get("source"), props.get("view")
+                if isinstance(source, dict) and set(source) <= {"type", "description"}:
+                    # The registered source is an opaque object. Document the existing input variants.
+                    source.update(
+                        required=["kind"],
+                        properties={
+                            "kind": {"type": "string", "enum": ["retained-evidence", "inline", "evidence-file"]},
+                            "evidence_id": {
+                                "type": "string",
+                                "pattern": "^ev_[0-9a-f]{64}$",
+                                "description": "Use the actual parent_evidence_id from a retained result. "
+                                "A file digest, session or document identifier is not a reference.",
+                            },
+                            "evidence": {"type": "object", "description": "Complete inline Evidence object."},
+                            "path": {"type": "string", "description": "Path of the selected evidence file."},
+                        },
+                    )
+                if isinstance(view, dict) and set(view) <= {"type", "description"}:
+                    view.update(
+                        required=["kind"],
+                        properties={
+                            "kind": {"type": "string", "description": "View kind supported by the producing result."},
+                            "facet": {"type": "string", "description": "Facet from the specific view descriptor."},
+                            "offset": {"type": "integer", "minimum": 0},
+                            "limit": {"type": "integer", "minimum": 1},
+                        },
+                    )
+                tool_description += (
+                    " For retained-evidence, copy the producing result's normalized_result.parent_evidence_id "
+                    "and its compatible view selector. A metadata-only result has no such handle."
+                )
 
         async def invoke_tool(_ctx: RunContext[Deps], **tool_arguments: object) -> str:
             try:
